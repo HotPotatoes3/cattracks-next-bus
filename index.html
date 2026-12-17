@@ -468,7 +468,7 @@ function matchBus(){
 }
 function detLiveText(){
   const {id,stop}=openInfo,r=R[id],{best,onRoute}=matchBus();
-  if(best){const v=vehicles.find(x=>x.VehicleID===best.vid);return `<span class="dot"></span>Live: the next ${esc(r.name)} bus${v?` (${esc(v.Name)})`:""} reaches ${esc(S[stop])} in <b>${eta(best.sec)}</b>.`}
+  if(best){const v=vehicles.find(x=>x.VehicleID===best.vid);const who=`the next ${esc(r.name)} bus${v?` (${esc(v.Name)})`:""}`;return best.sec<60?`<span class="dot"></span>Live: ${who} is <b>arriving</b> at ${esc(S[stop])} now.`:`<span class="dot"></span>Live: ${who} reaches ${esc(S[stop])} in <b>${eta(best.sec)}</b>.`}
   if(onRoute.length)return `<span class="dot"></span>${onRoute.length} ${esc(r.name)} bus${onRoute.length>1?"es are":" is"} out, but the tracker has no estimate for ${esc(S[stop].replace(/\.$/,""))} yet.`;
   return `No ${esc(r.name)} bus is out on the tracker right now.`;
 }
@@ -550,12 +550,13 @@ async function startLive(){
       map.on("dragstart",()=>{if(followId!=null){followId=null;drawLive()}});
     }
     setTimeout(()=>map.invalidateSize(),50);
+    const focus=()=>{const f=vehicles.find(v=>v.VehicleID===followId);
+      if(f)map.setView([f.Latitude,f.Longitude],15);
+      else if(pendingRoute){const ls=feedIds(pendingRoute).map(i=>lroutes[i].line).filter(l=>l&&l.getLatLngs().length);if(ls.length)map.fitBounds(L.featureGroup(ls).getBounds(),{padding:[10,10]})}};
     if(!routesDrawn)await loadRoutes();
+    else if(vehicles.length&&Date.now()-vehAt<60000){drawLive();focus()}
     await tick(true);
-    const f=vehicles.find(v=>v.VehicleID===followId);
-    if(f)map.setView([f.Latitude,f.Longitude],15);
-    else if(pendingRoute){const ls=feedIds(pendingRoute).map(i=>lroutes[i].line).filter(l=>l&&l.getLatLngs().length);if(ls.length)map.fitBounds(L.featureGroup(ls).getBounds(),{padding:[10,10]})}
-    pendingRoute=null;
+    focus();pendingRoute=null;
     clearInterval(liveTimer);liveTimer=setInterval(()=>tick(false),5000);
   }catch(e){failMsg()}
   liveBusy=false;
