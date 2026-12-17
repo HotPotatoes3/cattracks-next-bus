@@ -105,15 +105,7 @@ th:first-child,td:first-child{position:sticky;left:0;background:var(--card);max-
 .vb.sel{outline:3px solid #f2b705;outline-offset:2px}
 .leaflet-popup-content{font:14px/1.4 Barlow,sans-serif}
 .warn{background:light-dark(#fff7e0,#2a2108);border:1px solid light-dark(#f2d27a,#5c4810);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:14px}
-@media (min-width:1100px){
-main.wrap:has(#p-live:not([hidden])){max-width:1180px}
-main.wrap:has(#p-live:not([hidden])) .datebox{max-width:688px}
-#p-live:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:24px;align-items:start}
-#p-live>*{grid-column:2}
-#p-live>#liveChips{grid-column:1/-1}
-#p-live>#map{grid-column:1;grid-row:2/span 6;height:min(calc(100vh - 32px),780px);min-height:460px;position:sticky;top:16px}
-#p-live>h2.sub{margin-top:0}
-}
+@media (min-width:900px) and (min-height:700px){#map{height:min(calc(100vh - 200px),680px)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
