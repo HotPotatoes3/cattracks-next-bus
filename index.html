@@ -154,7 +154,7 @@ th:first-child,td:first-child{position:sticky;left:0;background:var(--card);max-
     <div id="follow"></div>
     <h2 class="sub">Buses out now</h2>
     <div class="list" id="buses"></div>
-    <p class="hint">Tap a bus to follow it. Tap a stop on the map to see live arrival estimates there. Positions refresh every 5 seconds.</p>
+    <p class="hint">Tap a bus to follow it. Tap a stop on the map to see live arrival estimates there. Positions refresh every 15 seconds.</p>
   </section>
 
   <section class="panel" id="p-routes" hidden>
@@ -166,6 +166,7 @@ th:first-child,td:first-child{position:sticky;left:0;background:var(--card);max-
   <p>Timetables copied from UC Merced TAPS route pages on Dec 17, 2026 (Bobcat Express, C-1, C-2, E-1, E-2, FastCat, FastCat 2, G Line, Yosemite Express). Break days follow the TAPS Fall Finals and Winter Break 2026-2027 calendar. Times are not live.</p>
   <p>Live bus positions and arrival estimates come from the CatTracks live tracker's public map feed, the same data its map uses. It isn't an official API, so it could change without notice.</p>
   <p>Not included yet: Route UC and the Merced city M routes, and the Resident Special that runs on some break days.</p>
+  <p>A student-made page. It is not affiliated with or endorsed by UC Merced or TAPS.</p>
   <p><a href="https://taps.ucmerced.edu/transportation/cattracks-and-route-uc/routes">TAPS routes and break calendar</a> · <a href="https://ucm-taps.github.io/cattracks_schedules/">All schedules</a> · <a href="https://cattracks.ridesystems.net/routes">Live tracker</a></p>
 </footer>
 
@@ -557,7 +558,7 @@ async function startLive(){
     else if(vehicles.length&&Date.now()-vehAt<60000){drawLive();focus()}
     await tick(true);
     focus();pendingRoute=null;
-    clearInterval(liveTimer);liveTimer=setInterval(()=>tick(false),5000);
+    clearInterval(liveTimer);liveTimer=setInterval(()=>tick(false),15000);
   }catch(e){failMsg()}
   liveBusy=false;
 }
@@ -599,7 +600,7 @@ async function tick(first){
   if(document.hidden||st.tab!=="p-live")return;
   try{
     vehicles=await api("GetMapVehiclePoints","&isPublicMap=true");vehAt=Date.now();
-    if(first||tickN%3===0){try{arrivals=await api("GetRouteStopArrivals");arrAt=Date.now()}catch(e){}}
+    if(first||tickN%2===0){try{arrivals=await api("GetRouteStopArrivals");arrAt=Date.now()}catch(e){}}
     tickN++;drawLive();
   }catch(e){failMsg()}
 }
