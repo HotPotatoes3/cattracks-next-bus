@@ -520,7 +520,7 @@ function drawLive(){
   const f=vehicles.find(v=>v.VehicleID===followId);
   if(f)map.panTo([f.Latitude,f.Longitude],{animate:true});
   const vis=vehicles.filter(v=>!hiddenR.has((lroutes[v.RouteID]||{}).id??v.RouteID));
-  liveMsg(`Updated ${new Date(vehAt).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",second:"2-digit"})} · ${vis.length} bus${vis.length===1?"":"es"} out`);
+  liveMsg(`Updated ${new Date(vehAt).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",second:"2-digit",timeZone:"America/Los_Angeles"})} · ${vis.length} bus${vis.length===1?"":"es"} out`);
   $("buses").innerHTML=vis.length?vis.slice().sort((a,b)=>(lroutes[a.RouteID]?.name||"").localeCompare(lroutes[b.RouteID]?.name||"")).map(v=>{
     const r=lroutes[v.RouteID]||{color:"#555",short:"?",name:"Unknown route"},n=nextFor(v.VehicleID)[0];
     const where=!v.IsOnRoute?"Off route":n?`Next: ${esc(n.name)}, ${eta(n.sec)}`:"No estimate yet";
