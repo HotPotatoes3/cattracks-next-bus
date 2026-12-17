@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CatTracks next bus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6fa,#0b1220);--card:light-dark(#ffffff,#131c2e);--ink:light-dark(#0d1726,#e8edf6);
+--mute:light-dark(#526077,#9fb0c8);--line:light-dark(#dde3ec,#243149);--navy:#002856;--gold:#f2b705;--soft:light-dark(#eef2f8,#1a2540)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+header{background:var(--navy);color:#fff;padding:18px 16px 0}
+.wrap{max-width:720px;margin:0 auto}
+h1{font:700 34px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:0}
+h1 span{color:var(--gold)}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.clock{font:700 28px/1 "Barlow Condensed",sans-serif;color:var(--gold);white-space:nowrap}
+.svc{margin:10px 0 14px;font-size:15px;color:#d6e0f0}
+.svc b{color:#fff}
+.live{display:inline-flex;align-items:center;gap:6px;background:var(--gold);color:#1b1400;font-weight:700;text-decoration:none;border-radius:999px;padding:8px 14px;font-size:15px;min-height:40px}
+nav{display:flex;gap:4px;margin-top:14px}
+nav button{flex:1;background:transparent;color:#c8d4e8;border:0;border-bottom:3px solid transparent;font:600 16px Barlow,sans-serif;padding:12px 4px;cursor:pointer;min-height:44px}
+nav button[aria-selected=true]{color:#fff;border-color:var(--gold)}
+main{padding:16px}
+.panel[hidden]{display:none}
+label{display:block;font-size:14px;color:var(--mute);margin:0 0 4px;font-weight:600}
+select,input{width:100%;font:500 16px Barlow,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px}
+select:focus-visible,input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:12px}
+.ab{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px;align-items:end;margin-bottom:12px}
+.ab .full{grid-column:1/-1}
+.swap{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
+.datebox{display:flex;gap:8px;align-items:end;margin-bottom:14px}
+.datebox div{flex:1}
+.today{height:46px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.chips button{border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:8px 12px;font:600 14px Barlow,sans-serif;cursor:pointer;min-height:40px}
+.list{display:flex;flex-direction:column;gap:8px}
+.dep{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.dep.gone{opacity:.5}
+.t{font:700 24px/1 "Barlow Condensed",sans-serif}
+.t small{font-size:14px;font-weight:600;color:var(--mute);margin-left:2px}
+.via{font-size:14px;color:var(--mute);line-height:1.35}
+.via b{color:var(--ink);font-weight:600}
+.cd{font:700 20px/1 "Barlow Condensed",sans-serif;text-align:right;white-space:nowrap}
+.cd small{display:block;font:500 12px Barlow,sans-serif;color:var(--mute)}
+.cd.soon{color:light-dark(#b45309,#f2b705)}
+.chip{display:inline-block;border-radius:6px;padding:1px 7px;font:700 13px/1.5 Barlow,sans-serif;color:#fff;margin-right:6px;white-space:nowrap}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:18px;color:var(--mute);text-align:center}
+.more{margin-top:10px;width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+.route{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+.route summary{list-style:none;cursor:pointer;padding:12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;min-height:56px}
+.route summary::-webkit-details-marker{display:none}
+.route .bar{width:8px;height:36px;border-radius:4px}
+.route h3{margin:0;font:700 18px/1.2 Barlow,sans-serif}
+.route p{margin:0;font-size:14px;color:var(--mute)}
+.tag{font:600 13px Barlow,sans-serif;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.tag.on{background:light-dark(#dcfce7,#14532d);color:light-dark(#166534,#bbf7d0)}
+.tag.off{background:var(--soft);color:var(--mute)}
+.scroll{overflow-x:auto;border-top:1px solid var(--line)}
+table{border-collapse:collapse;font-size:13px}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}
+th:first-child,td:first-child{position:sticky;left:0;background:var(--card);max-width:150px;white-space:normal;font-weight:600}
+.src{font-size:13px;color:var(--mute);padding:20px 16px 36px;border-top:1px solid var(--line);margin-top:20px}
+.src p{margin:0 0 8px}
+#map{height:min(60vh,520px);border-radius:12px;border:1px solid var(--line);background:var(--soft);z-index:0}
+.sub{font:700 20px/1.2 Barlow,sans-serif;margin:18px 0 8px}
+.busrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;width:100%;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:16px Barlow,sans-serif;cursor:pointer;min-height:52px}
+.busrow.on{outline:3px solid var(--gold)}
+.fol{background:var(--navy);color:#fff;border-radius:12px;padding:12px;margin-top:12px}
+.fol h3{margin:0 0 6px;font:700 18px Barlow,sans-serif}
+.fol ol{margin:0 0 10px;padding-left:20px}
+.fol button{background:var(--gold);color:#1b1400;border:0;border-radius:999px;padding:8px 14px;font:700 14px Barlow,sans-serif;min-height:40px;cursor:pointer}
+.chips button[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.vb{width:34px;height:34px;border-radius:50%;background:var(--c);color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);display:grid;place-items:center;font:700 11px/1 Barlow,sans-serif;position:relative}
+.vb .ar{position:absolute;inset:-8px;pointer-events:none}
+.vb .ar::before{content:"";position:absolute;left:50%;top:0;margin-left:-5px;border:5px solid transparent;border-bottom:7px solid var(--c);border-top:0}
+.vb.sel{outline:3px solid #f2b705;outline-offset:2px}
+.leaflet-popup-content{font:14px/1.4 Barlow,sans-serif}
+.warn{background:light-dark(#fff7e0,#2a2108);border:1px solid light-dark(#f2d27a,#5c4810);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <h1>Cat<span>Tracks</span> next bus</h1>
+    <div class="clock" id="clock">--:--</div>
+  </div>
+  <p class="svc" id="svc">Loading today's service…</p>
+  <a class="live" href="https://cattracks.ridesystems.net/routes">Live bus map ↗</a>
+  <nav role="tablist">
+    <button role="tab" id="tab-stop" aria-selected="true" data-p="p-stop">Next bus</button>
+    <button role="tab" id="tab-ab" aria-selected="false" data-p="p-ab">A to B</button>
+    <button role="tab" id="tab-live" aria-selected="false" data-p="p-live">Live map</button>
+    <button role="tab" id="tab-routes" aria-selected="false" data-p="p-routes">Routes</button>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <div class="datebox">
+    <div><label for="day">Day</label><input type="date" id="day"></div>
+    <button class="today" id="todayBtn" type="button">Today</button>
+  </div>
+  <div id="warn"></div>
+
+  <section class="panel" id="p-stop">
+    <label for="stop">Stop</label>
+    <select id="stop" style="margin-bottom:14px"></select>
+    <div class="list" id="deps"></div>
+    <button class="more" id="moreDeps" type="button" hidden>Show the rest of the day</button>
+  </section>
+
+  <section class="panel" id="p-ab" hidden>
+    <div class="chips" id="presets"></div>
+    <div class="ab">
+      <div><label for="from">From</label><select id="from"></select></div>
+      <button class="swap" id="swap" type="button" aria-label="Swap from and to">⇅</button>
+      <div class="full"><label for="to">To</label><select id="to"></select></div>
+    </div>
+    <div class="list" id="trips"></div>
+    <button class="more" id="moreTrips" type="button" hidden>Show the rest of the day</button>
+    <p class="hint">Times are from the printed timetables, which list departure times. Buses can run a few minutes off, so check the live map when it's close.</p>
+  </section>
+
+  <section class="panel" id="p-live" hidden>
+    <div class="chips" id="liveChips"></div>
+    <div id="map"></div>
+    <p class="hint" id="liveMsg">Loading live buses…</p>
+    <div id="follow"></div>
+    <h2 class="sub">Buses out now</h2>
+    <div class="list" id="buses"></div>
+    <p class="hint">Tap a bus to follow it. Tap a stop on the map to see live arrival estimates there. Positions refresh every 5 seconds.</p>
+  </section>
+
+  <section class="panel" id="p-routes" hidden>
+    <div id="routes"></div>
+  </section>
+</main>
+
+<footer class="src wrap">
+  <p>Timetables copied from UC Merced TAPS route pages on Dec 17, 2026 (Bobcat Express, C-1, C-2, E-1, E-2, FastCat, FastCat 2, G Line, Yosemite Express). Break days follow the TAPS Fall Finals and Winter Break 2026-2027 calendar. Times are not live.</p>
+  <p>Live bus positions and arrival estimates come from the CatTracks live tracker's public map feed, the same data its map uses. It isn't an official API, so it could change without notice.</p>
+  <p>Not included yet: Route UC and the Merced city M routes, and the Resident Special that runs on some break days.</p>
+  <p><a href="https://taps.ucmerced.edu/transportation/cattracks-and-route-uc/routes">TAPS routes and break calendar</a> · <a href="https://ucm-taps.github.io/cattracks_schedules/">All schedules</a> · <a href="https://cattracks.ridesystems.net/routes">Live tracker</a></p>
+</footer>
+
+<script>
+{
+const S={UTC:"UTC (campus)",AMT:"Amtrak Station",RST:"R St. Village Apts",ELR:"El Redondo Dr. (Jenner Dr.)",CMP:"Compass Pointe Apts",MCC:"Merced College (Bus Terminal)",BEL:"M St. & Bellevue Rd.",KST:"K St. & 18th/19th St.",DTC:"UC Merced Downtown Campus Center",TPO:"Merced Transpo",WNG:"Wingstop / Promenade Center",MAL:"Merced Mall / Target",WMT:"Walmart (Loughborough Dr.)",RIT:"Rite Aid / Walgreens",ELP:"El Portal Plaza & G St.",USC:"University Surgery Center",YXC:"Yosemite Crossings",MER:"Mercy Hospital / Tri-College",CAR:"Cardella Rd. & M St.",YCO:"Yosemite & Cordova",MOR:"Moraga Subdivision",GRN:"Granville Apts",GAL:"G St. & W. Alexander Ave.",BVD:"Buena Vista Dr.",MSV:"M St. Village Apts",FTH:"Foothill Dr.",GSS:"G St. South (Raley's)",FMX:"Food Maxx (Meadows Ave.)",IRN:"Ironstone Dr. & M St."};
+
+// Rows: [stop, "times by column"], "-" = no stop, "R" = request drop-off only
+const R={
+BX:{name:"Bobcat Express",color:"#1f63c6",days:"Mon to Fri",url:"https://taps.ucmerced.edu/node/4711",rows:[
+["RST","6:29 7:09 7:49 8:44 9:24 10:04 10:44 12:09 1:49 3:17 4:57 6:22 8:02"],
+["ELR","6:32 7:12 7:52 8:47 9:27 10:07 10:47 12:12 1:52 3:20 5:00 6:25 8:05"],
+["CMP","6:34 7:14 7:54 8:49 9:29 10:09 10:49 12:14 1:54 3:22 5:02 6:27 8:07"],
+["MCC","6:39 7:19 7:59 8:54 9:34 10:14 10:54 12:19 1:59 3:27 5:07 6:32 8:12"],
+["BEL","6:44 7:24 8:04 8:59 9:39 10:19 11:00 12:25 2:05 3:33 5:13 6:38 8:18"],
+["UTC","6:55 7:35 8:30 9:10 9:50 10:30 11:11 12:51 2:16 3:59 5:24 7:04 8:29"],
+["WNG","- - - - - - 11:20 1:00 2:25 4:08 5:33 7:13 -"],
+["MAL","- - - - - - 11:29 1:09 2:37 4:17 5:42 7:22 -"],
+["WMT","- - - - - - 11:38 1:18 2:46 4:26 5:51 7:31 -"],
+["AMT","- - - - - - 11:50 1:30 2:58 4:38 6:03 7:43 9:20"],
+["KST","- - - - - - 11:52 1:32 3:00 4:40 6:05 7:45 -"],
+["TPO","- - - - - - R R R R R R -"],
+["RIT","- - - - - - 12:01 1:41 3:09 4:49 6:14 7:54 -"],
+["ELP","- - - - - - 12:03 1:43 3:11 4:51 6:16 7:56 -"],
+["RST","- - - - - - 12:09 1:49 3:17 4:57 6:22 8:02 -"]]},
+C1:{name:"C-1 Line",color:"#d4461a",days:"Mon to Fri",url:"https://taps.ucmerced.edu/node/4816",rows:[
+["GRN","6:20 7:31 8:57 10:08 11:34 12:45 2:16 3:27 4:53 6:04 7:15 8:41 9:52"],
+["GAL","6:32 7:43 9:09 10:20 11:46 12:57 2:28 3:39 5:05 6:16 7:27 8:53 10:04"],
+["RIT","6:34 7:45 9:11 10:22 11:48 12:59 2:30 3:41 5:07 6:18 7:29 8:55 10:06"],
+["ELP","6:36 7:47 9:13 10:24 11:50 1:01 2:32 3:43 5:09 6:20 7:31 8:57 10:08"],
+["MER","6:39 7:50 9:16 10:27 11:53 1:04 2:35 3:46 5:12 6:23 7:34 9:00 10:11"],
+["BEL","6:45 7:56 9:22 10:33 11:59 1:10 2:41 3:52 5:18 6:29 7:40 9:06 10:17"],
+["UTC","6:56 8:22 9:33 10:59 12:10 1:36 2:52 4:18 5:29 6:40 8:06 9:17 10:28"],
+["MER","7:06 8:32 9:43 11:09 12:20 1:46 3:02 4:28 5:39 6:50 8:16 9:27 R"],
+["ELP","7:09 8:35 9:46 11:12 12:23 1:49 3:05 4:31 5:42 6:53 8:19 9:30 R"],
+["GAL","7:14 8:40 9:51 11:17 12:28 1:54 3:10 4:36 5:47 6:58 8:24 9:35 R"],
+["GRN","7:31 8:57 10:08 11:34 12:45 2:16 3:27 4:53 6:04 7:15 8:41 9:52 R"]]},
+C2:{name:"C-2 Line",color:"#7b3fe4",days:"Mon to Fri",url:"https://taps.ucmerced.edu/node/4821",rows:[
+["RST","6:20 7:18 8:31 9:29 10:42 11:40 12:53 1:51 2:52 3:50 5:03 6:01 7:14 8:12 9:25"],
+["ELR","6:23 7:21 8:34 9:32 10:45 11:43 12:56 1:54 2:55 3:53 5:06 6:04 7:17 8:15 9:28"],
+["CMP","6:25 7:23 8:36 9:34 10:47 11:45 12:58 1:56 2:57 3:55 5:08 6:06 7:19 8:17 9:30"],
+["BVD","6:32 7:30 8:43 9:41 10:54 11:52 1:05 2:03 3:04 4:02 5:15 6:13 7:26 8:24 9:37"],
+["MAL","6:39 7:37 8:50 9:48 11:01 11:59 1:12 2:13 3:11 4:09 5:22 6:20 7:33 8:31 9:44"],
+["MSV","6:41 7:39 8:52 9:50 11:03 12:01 1:14 2:15 3:13 4:11 5:24 6:22 7:35 8:33 9:46"],
+["MCC","6:45 7:43 8:56 9:54 11:07 12:05 1:18 2:19 3:17 4:15 5:28 6:26 7:39 8:37 9:50"],
+["CAR","6:48 7:46 8:59 9:57 11:10 12:08 1:21 2:22 3:20 4:18 5:31 6:29 7:42 8:40 9:53"],
+["BEL","6:51 7:49 9:02 10:00 11:13 12:11 1:24 2:25 3:23 4:21 5:34 6:32 7:45 8:43 9:56"],
+["UTC","7:02 8:15 9:13 10:26 11:24 12:37 1:35 2:36 3:34 4:47 5:45 6:58 7:56 9:09 10:07"],
+["FTH","7:09 8:22 9:20 10:33 11:31 12:44 1:42 2:43 3:41 4:54 5:52 7:05 8:03 9:16 R"],
+["CAR","7:13 8:26 9:24 10:37 11:35 12:48 1:46 2:47 3:45 4:58 5:56 7:09 8:03 9:20 R"],
+["RST","7:18 8:31 9:29 10:42 11:40 12:53 1:51 2:52 3:50 5:03 6:01 7:14 8:12 9:25 R"]]},
+FC:{name:"FastCat",color:"#0b8a4c",days:"Mon to Fri",url:"https://taps.ucmerced.edu/node/4831",rows:[
+["USC","6:35 7:39 8:58 10:02 11:06 12:25 1:29 2:36 3:40 4:59 6:03 7:07 8:11 9:30"],
+["WNG","6:39 7:43 9:02 10:06 11:10 12:29 1:33 2:40 3:44 5:03 6:07 7:11 8:15 9:34"],
+["YXC","6:42 7:46 9:05 10:09 11:13 12:32 1:36 2:43 3:47 5:06 6:10 7:14 8:18 9:37"],
+["MER","6:44 7:48 9:07 10:11 11:15 12:34 1:38 2:45 3:49 5:08 6:12 7:16 8:20 9:39"],
+["CAR","6:48 7:52 9:11 10:15 11:19 12:38 1:42 2:49 3:53 5:12 6:16 7:20 8:24 9:43"],
+["BEL","6:52 7:56 9:15 10:19 11:23 12:42 1:46 2:53 3:57 5:16 6:20 7:24 8:28 9:47"],
+["UTC","7:03 8:22 9:26 10:30 11:34 12:53 1:57 3:04 4:23 5:27 6:31 7:35 8:54 9:58"],
+["MER","7:13 8:32 9:36 10:40 11:44 1:03 2:07 3:14 4:33 5:37 6:41 7:45 9:04 10:08"],
+["YCO","7:16 8:35 9:39 10:43 11:47 1:06 2:10 3:17 4:36 5:40 6:44 7:48 9:07 10:11"],
+["USC","7:19 8:38 9:42 10:46 11:50 1:09 2:13 3:20 4:39 5:43 6:47 7:51 9:10 10:14"],
+["MOR","7:22 8:41 9:45 10:49 11:53 1:12 2:19 3:23 4:42 5:46 6:50 7:54 9:13 10:17"],
+["UTC","7:30 8:49 9:53 10:57 12:16 1:20 2:27 3:31 4:50 5:54 6:58 8:02 9:21 10:25"],
+["USC","7:39 8:58 10:02 11:06 12:25 1:29 2:36 3:40 4:59 6:03 7:07 8:11 9:30 R"]]},
+FC2:{name:"FastCat 2",color:"#00796b",days:"Mon to Fri",url:"https://taps.ucmerced.edu/node/4836",rows:[
+["USC","8:30 9:34 10:53 11:57 1:01 2:20 3:24 4:31 5:50 6:54 8:13 9:17"],
+["WNG","8:34 9:38 10:57 12:01 1:05 2:24 3:28 4:35 5:54 6:58 8:17 9:21"],
+["YXC","8:37 9:41 11:00 12:04 1:08 2:27 3:31 4:38 5:57 7:01 8:20 9:24"],
+["MER","8:39 9:43 11:02 12:06 1:10 2:29 3:33 4:40 5:59 7:03 8:22 9:26"],
+["CAR","8:43 9:47 11:06 12:10 1:14 2:33 3:37 4:44 6:03 7:07 8:26 9:30"],
+["BEL","8:47 9:51 11:10 12:14 1:18 2:37 3:41 4:48 6:07 7:11 8:30 9:34"],
+["UTC","8:58 10:17 11:21 12:25 1:29 2:48 3:52 4:59 6:18 7:22 8:41 9:45"],
+["MER","9:08 10:27 11:31 12:35 1:39 2:58 4:02 5:09 6:28 7:32 8:51 R"],
+["YCO","9:11 10:30 11:34 12:38 1:42 3:01 4:05 5:12 6:31 7:35 8:54 R"],
+["USC","9:14 10:33 11:37 12:41 1:45 3:04 4:08 5:15 6:34 7:38 8:57 R"],
+["MOR","9:17 10:36 11:40 12:44 1:48 3:07 4:11 5:18 6:37 7:41 9:00 R"],
+["UTC","9:25 10:44 11:48 12:52 2:11 3:15 4:22 5:41 6:45 8:04 9:08 -"],
+["USC","9:34 10:53 11:57 1:01 2:20 3:24 4:31 5:50 6:54 8:13 9:17 -"]]},
+G:{name:"G Line",color:"#c2185b",days:"Mon to Fri",url:"https://taps.ucmerced.edu/node/4841",rows:[
+["RST","6:30 7:38 9:01 10:09 11:17 12:25 1:48 3:01 4:09 5:32 6:40 7:48 9:11"],
+["ELR","6:33 7:41 9:04 10:12 11:20 12:28 1:51 3:04 4:12 5:35 6:43 7:51 9:14"],
+["CMP","6:35 7:43 9:06 10:14 11:22 12:30 1:53 3:06 4:14 5:37 6:45 7:53 9:16"],
+["MCC","6:40 7:48 9:11 10:19 11:27 12:35 1:58 3:11 4:19 5:42 6:50 7:58 9:21"],
+["BEL","6:46 7:54 9:17 10:25 11:33 12:41 2:04 3:17 4:25 5:48 6:56 8:04 9:27"],
+["UTC","6:57 8:20 9:28 10:36 11:44 1:07 2:15 3:28 4:51 5:59 7:07 8:30 9:38"],
+["AMT","7:18 8:41 9:49 10:57 12:05 1:28 2:36 3:49 5:12 6:20 7:28 8:51 9:59"],
+["KST","7:20 8:43 9:51 10:59 12:07 1:30 2:43 3:51 5:14 6:22 7:30 8:53 10:01"],
+["DTC","7:22 8:45 9:53 11:01 12:09 1:32 2:45 3:53 5:16 6:24 7:32 8:55 10:03"],
+["TPO","R R R R R R R R R R R R R"],
+["RST","7:38 9:01 10:09 11:17 12:25 1:48 3:01 4:09 5:32 6:40 7:48 9:11 R"]]},
+YX:{name:"Yosemite Express",color:"#b7791f",days:"Mon to Fri",url:"https://taps.ucmerced.edu/node/4846",rows:[
+["MOR","9:00 9:27 9:54 10:36 11:03 11:30 11:57 12:24 12:51 1:18 2:00 2:27 2:54 3:21 4:03 4:35 5:02 5:29 5:56 6:38 7:05 7:32 7:59 8:26 8:53 9:20 10:02"],
+["UTC","9:07 9:34 10:16 10:43 11:10 11:37 12:04 12:31 12:58 1:40 2:07 2:34 3:01 3:43 4:10 4:42 5:09 5:36 6:18 6:45 7:12 7:39 8:06 8:33 9:00 9:42 10:09"],
+["FTH","R R R R R R R R R R R R R R R R R R R R R R R R R R R"],
+["MER","9:16 9:43 10:25 10:52 11:19 11:46 12:13 12:40 1:07 1:49 2:16 2:43 3:10 3:52 4:24 4:51 5:18 5:45 6:27 6:54 7:21 7:48 8:15 8:42 9:09 9:51 R"],
+["GSS","9:19 9:46 10:28 10:55 11:22 11:49 12:16 12:43 1:10 1:52 2:19 2:46 3:13 3:55 4:27 4:54 5:21 5:48 6:30 6:57 7:24 7:51 8:18 8:45 9:12 9:54 R"],
+["USC","9:24 9:51 10:33 11:00 11:27 11:54 12:21 12:48 1:15 1:57 2:24 2:51 3:18 4:00 4:32 4:59 5:26 5:53 6:35 7:02 7:29 7:56 8:23 8:50 9:17 9:59 R"],
+["MOR","9:27 9:54 10:36 11:03 11:30 11:57 12:24 12:51 1:18 2:00 2:27 2:54 3:21 4:03 4:35 5:02 5:29 5:56 6:38 7:05 7:32 7:59 8:26 8:53 9:20 10:02 R"]]},
+E1:{name:"E-1 Line",color:"#6d4c41",days:"Sat and Sun",url:"https://taps.ucmerced.edu/node/4826",rows:[
+["UTC","8:30 9:42 10:39 11:51 12:48 2:00 2:57 3:54 4:54 6:06 7:03 8:00 9:12 10:09 11:06"],
+["GSS","8:39 9:51 10:48 12:00 12:57 2:09 3:06 4:03 5:03 6:15 7:12 8:09 9:21 10:18 R"],
+["AMT","8:46 9:58 10:55 12:07 1:04 2:16 3:13 4:10 5:10 6:22 7:19 8:16 9:28 10:25 R"],
+["KST","8:48 10:00 10:57 12:09 1:06 2:18 3:15 4:15 5:12 6:24 7:21 8:18 9:30 10:27 R"],
+["WMT","9:01 10:13 11:10 12:22 1:19 2:31 3:28 4:28 5:25 6:37 7:34 8:31 9:43 10:40 R"],
+["FMX","9:03 10:15 11:12 12:24 1:21 2:33 3:30 4:30 5:27 6:39 7:36 8:33 9:45 10:42 R"],
+["MAL","9:07 10:19 11:16 12:28 1:25 2:37 3:34 4:34 5:31 6:43 7:40 8:37 9:49 10:46 R"],
+["RIT","9:14 10:26 11:23 12:35 1:32 2:44 3:41 4:41 5:38 6:50 7:47 8:44 9:56 10:53 R"],
+["YXC","9:18 10:30 11:27 12:39 1:36 2:48 3:45 4:45 5:42 6:54 7:51 8:48 10:00 10:57 R"]]},
+E2:{name:"E-2 Line",color:"#546e7a",days:"Sat and Sun",url:"https://taps.ucmerced.edu/node/4851",rows:[
+["UTC","11:05 12:09 12:58 1:47 2:36 3:40 4:29 5:18 6:25 7:14 8:18 9:07 9:56"],
+["WNG","11:14 12:18 1:07 1:56 2:45 3:49 4:38 5:27 6:34 7:23 8:27 9:16 R"],
+["RST","11:20 12:24 1:13 2:02 2:51 3:55 4:44 5:36 6:40 7:29 8:33 9:22 R"],
+["ELR","11:23 12:27 1:16 2:05 2:54 3:58 4:47 5:39 6:43 7:32 8:36 9:25 R"],
+["CMP","11:25 12:29 1:18 2:07 2:56 4:00 4:49 5:41 6:45 7:34 8:38 9:27 R"],
+["MAL","11:31 12:35 1:24 2:13 3:02 4:06 4:55 5:47 6:51 7:40 8:44 9:33 R"],
+["MSV","11:33 12:37 1:26 2:15 3:04 4:08 4:57 5:49 6:53 7:42 8:46 9:35 R"],
+["IRN","11:37 12:41 1:30 2:19 3:08 4:12 5:01 5:53 6:57 7:46 8:50 9:39 R"],
+["YCO","11:43 12:47 1:36 2:25 3:14 4:18 5:07 5:59 7:03 7:52 8:56 9:45 R"],
+["MOR","11:46 12:50 1:39 2:28 3:17 4:21 5:10 6:02 7:06 7:55 8:59 9:48 R"]]}
+};
+const WEEKDAY=["BX","C1","C2","FC","FC2","G","YX"],WEEKEND=["E1","E2"];
+
+// Turn columns into timed trips, then chain columns that the same bus runs back to back
+for(const id in R){
+  const r=R[id],grid=r.rows.map(([s,t])=>[s,t.trim().split(/\s+/)]);
+  const n=Math.max(...grid.map(g=>g[1].length));
+  const cols=[];let base=240;
+  for(let j=0;j<n;j++){
+    const c=[];let last=null;
+    for(const [s,arr] of grid){
+      const v=arr[j];
+      if(!v||v==="-")continue;
+      if(v==="R"){c.push({s,t:last??base,req:true});continue}
+      const [h,m]=v.split(":").map(Number),raw=(h%12)*60+m,floor=last==null?base:last-15;
+      let t=raw;while(t<floor)t+=720;
+      c.push({s,t,req:false});last=t;
+    }
+    const first=c.find(e=>!e.req);
+    if(first){base=first.t;cols.push(c)}
+  }
+  r.cols=cols;
+  const blocks=[];
+  for(const c of cols){
+    const b=blocks[blocks.length-1],end=b&&b[b.length-1];
+    if(end&&!end.req&&end.s===c[0].s&&Math.abs(end.t-c[0].t)<=2)b.push(...c.slice(1));
+    else blocks.push(c.slice());
+  }
+  r.blocks=blocks;
+}
+
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const fmt=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60),mm=String(m%60).padStart(2,"0");return `${h%12||12}:${mm}<small>${h<12?"am":"pm"}</small>`};
+const fmtPlain=m=>{const h=Math.floor(m/60)%24;return `${h%12||12}:${String(m%60).padStart(2,"0")} ${h<12?"am":"pm"}`};
+const chip=id=>`<span class="chip" style="background:${R[id].color}">${esc(R[id].name)}</span>`;
+
+function laNow(){
+  const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  return {date:`${p.year}-${p.month}-${p.day}`,min:(+p.hour)*60+(+p.minute)};
+}
+const dow=d=>{const [y,m,dd]=d.split("-").map(Number);return new Date(Date.UTC(y,m-1,dd)).getUTCDay()};
+const nice=d=>{const [y,m,dd]=d.split("-").map(Number);return new Date(Date.UTC(y,m-1,dd)).toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric",timeZone:"UTC"})};
+const inRange=(d,a,b)=>d>=a&&d<=b;
+
+function service(d){
+  const w=dow(d),wkend=w===0||w===6,reg=wkend?WEEKEND:WEEKDAY;
+  const RS="The Resident Special also runs (not in this app yet).";
+  if(d==="2026-12-12")return{ids:WEEKDAY,msg:"Finals Saturday: weekday routes run."};
+  if(d==="2026-12-13")return{ids:WEEKEND,msg:"E-1 and E-2 weekend service."};
+  if(inRange(d,"2026-12-14","2026-12-18"))return{ids:WEEKDAY,msg:"Regular weekday service."};
+  if(inRange(d,"2026-12-19","2026-12-20"))return{ids:WEEKEND,msg:"E-1 and E-2 weekend service."};
+  if(inRange(d,"2026-12-21","2026-12-23"))return{ids:["BX","FC"],msg:"Winter break: only Bobcat Express and FastCat. "+RS,warn:"TAPS lists Dec 21 to 23 as \"Mon. & Wed.\", so Tuesday Dec 22 is a little unclear. TAPS doesn't say whether break days use a reduced timetable, so these are the regular times."};
+  if(inRange(d,"2026-12-24","2026-12-27"))return{ids:[],msg:"No CatTracks service today (holiday break)."};
+  if(inRange(d,"2026-12-28","2026-12-31"))return{ids:["BX","FC"],msg:"Winter break: only Bobcat Express and FastCat. "+RS,warn:"TAPS doesn't say whether break days use a reduced timetable, so these are the regular times."};
+  if(d==="2027-01-01")return{ids:[],msg:"No CatTracks service today (New Year's Day)."};
+  if(inRange(d,"2027-01-02","2027-01-15")){
+    if(wkend)return{ids:[],msg:"No service listed for this weekend.",warn:"The TAPS break calendar lists Jan 2 to 15 without saying anything about weekends. Check the live map before heading out."};
+    return{ids:["BX","FC"],msg:"Winter break: only Bobcat Express and FastCat.",warn:"TAPS doesn't say whether break days use a reduced timetable, so these are the regular times."};
+  }
+  if(inRange(d,"2027-01-16","2027-01-18"))return{ids:WEEKEND,msg:d==="2027-01-18"?"MLK Day: E-1 and E-2 weekend service.":"E-1 and E-2 weekend service."};
+  if(d>="2027-01-19")return{ids:reg,msg:(wkend?"Weekend service.":"Weekday service.")+" Spring 2027 starts Jan 19.",warn:"These are the Fall 2026 timetables. Spring 2027 times could change, so check TAPS once the semester starts."};
+  return{ids:reg,msg:wkend?"Weekend service: E-1 and E-2.":"Regular weekday service."};
+}
+
+// Stop list: campus and Amtrak first, then A to Z
+const used=new Set();for(const id in R)for(const [s] of R[id].rows)used.add(s);
+const order=["UTC","AMT",...[...used].filter(s=>s!=="UTC"&&s!=="AMT").sort((a,b)=>S[a].localeCompare(S[b]))];
+const opts=order.map(s=>`<option value="${s}">${esc(S[s])}</option>`).join("");
+$("stop").innerHTML=opts;$("from").innerHTML=opts;$("to").innerHTML=opts;
+
+let st={tab:"p-stop",stop:"UTC",from:"UTC",to:"AMT",day:null,allDeps:false,allTrips:false};
+try{Object.assign(st,JSON.parse(localStorage.getItem("cattracks")||"{}"),{day:null,allDeps:false,allTrips:false})}catch(e){}
+const save=()=>{try{localStorage.setItem("cattracks",JSON.stringify({tab:st.tab,stop:st.stop,from:st.from,to:st.to}))}catch(e){}};
+
+const presets=[["UTC","AMT","Campus to Amtrak"],["AMT","UTC","Amtrak to campus"],["UTC","RST","Campus to R St. Village"],["RST","UTC","R St. Village to campus"],["UTC","MAL","Campus to Merced Mall"]];
+$("presets").innerHTML=presets.map((p,i)=>`<button type="button" data-i="${i}">${esc(p[2])}</button>`).join("");
+
+function cd(t,now,isToday){
+  if(!isToday)return "";
+  const d=t-now;
+  if(d<0)return `<div class="cd">${-d} min<small>ago</small></div>`;
+  if(d===0)return `<div class="cd soon">now</div>`;
+  if(d<60)return `<div class="cd ${d<=10?"soon":""}">${d} min<small>away</small></div>`;
+  return `<div class="cd">${Math.floor(d/60)}h ${d%60}m<small>away</small></div>`;
+}
+
+function render(){
+  const {date:today,min:now}=laNow();
+  const day=st.day||today,isToday=day===today,sv=service(day);
+  $("clock").textContent=fmtPlain(now).toUpperCase();
+  $("day").value=day;
+  $("svc").innerHTML=`<b>${esc(nice(day))}${isToday?" (today)":""}</b> · ${esc(sv.msg)}`;
+  $("warn").innerHTML=sv.warn?`<div class="warn">${esc(sv.warn)}</div>`:"";
+  for(const b of document.querySelectorAll("nav button"))b.setAttribute("aria-selected",b.dataset.p===st.tab);
+  for(const p of document.querySelectorAll(".panel"))p.hidden=p.id!==st.tab;
+  $("stop").value=st.stop;$("from").value=st.from;$("to").value=st.to;
+  const cut=isToday?now-2:-1;
+
+  // From a stop
+  const deps=[];
+  for(const id of sv.ids)for(const b of R[id].blocks)for(let p=0;p<b.length-1;p++){
+    const e=b[p];if(e.s!==st.stop||e.req)continue;
+    const rest=b.slice(p+1).filter(x=>!x.req),next=rest.slice(0,3).map(x=>S[x.s]);
+    if(!next.length)continue;
+    deps.push({id,t:e.t,next,more:rest.length>3});
+  }
+  deps.sort((a,b)=>a.t-b.t);
+  const up=deps.filter(d=>d.t>=cut),showD=st.allDeps?up:up.slice(0,8);
+  let h="";
+  if(!sv.ids.length)h=`<div class="empty">No CatTracks buses run on this day.</div>`;
+  else if(!deps.length)h=`<div class="empty">None of today's routes pick up at ${esc(S[st.stop])}. Try the A to B tab or another stop.</div>`;
+  else if(!up.length)h=`<div class="empty">No more buses from here ${isToday?"today":"on this day"}. The last one left at ${fmtPlain(deps[deps.length-1].t)}.</div>`;
+  else h=showD.map(d=>`<div class="dep"><div class="t">${fmt(d.t)}</div><div>${chip(d.id)}<div class="via">to <b>${esc(d.next[0])}</b>${d.next.length>1?", then "+esc(d.next.slice(1).join(", ")):""}${d.more?"…":""}</div></div>${cd(d.t,now,isToday)}</div>`).join("");
+  if(st.stop==="UTC"&&sv.ids.includes("BX")&&deps.length)h+=`<p class="hint">Bobcat Express buses that reach campus before 11 AM end there and don't continue to Amtrak or town, so they aren't listed as departures.</p>`;
+  $("deps").innerHTML=h;
+  $("moreDeps").hidden=st.allDeps||up.length<=8;
+
+  // A to B
+  const trips=[];
+  if(st.from!==st.to)for(const id of sv.ids)for(const b of R[id].blocks)for(let p=0;p<b.length-1;p++){
+    const e=b[p];if(e.s!==st.from||e.req)continue;
+    for(let q=p+1;q<b.length;q++){
+      if(b[q].t-e.t>120)break;
+      if(b[q].s===st.to){trips.push({id,dep:e.t,arr:b[q].t,req:b[q].req,stops:q-p});break}
+    }
+  }
+  trips.sort((a,b)=>a.dep-b.dep||a.arr-b.arr);
+  const upT=trips.filter(t=>t.dep>=cut),showT=st.allTrips?upT:upT.slice(0,8);
+  let k="";
+  if(st.from===st.to)k=`<div class="empty">Pick two different stops.</div>`;
+  else if(!sv.ids.length)k=`<div class="empty">No CatTracks buses run on this day.</div>`;
+  else if(!trips.length)k=`<div class="empty">No single bus goes from ${esc(S[st.from])} to ${esc(S[st.to])} on this day. You may need to change buses at UTC.</div>`;
+  else if(!upT.length)k=`<div class="empty">No more direct buses ${isToday?"today":"on this day"}. The last one left at ${fmtPlain(trips[trips.length-1].dep)}.</div>`;
+  else k=showT.map(t=>`<div class="dep"><div class="t">${fmt(t.dep)}</div><div>${chip(t.id)}<div class="via">arrives <b>${t.req?"on request":fmtPlain(t.arr)}</b>${t.req?"":" · "+(t.arr-t.dep)+" min"}, ${t.stops} stop${t.stops>1?"s":""}</div></div>${cd(t.dep,now,isToday)}</div>`).join("");
+  $("trips").innerHTML=k;
+  $("moreTrips").hidden=st.allTrips||upT.length<=8;
+
+  // Routes
+  $("routes").innerHTML=Object.keys(R).map(id=>{
+    const r=R[id],on=sv.ids.includes(id),c=r.cols;
+    const first=Math.min(...c.map(x=>x[0].t)),lastT=Math.max(...c.flatMap(x=>x.filter(e=>!e.req).map(e=>e.t)));
+    const head=`<tr><th>Stop</th>${c.map((_,i)=>`<th>${i+1}</th>`).join("")}</tr>`;
+    const body=r.rows.map(([s],ri)=>`<tr><td>${esc(S[s])}</td>${c.map(col=>{const e=col.find(x=>x.row===ri);return `<td>${e?(e.req?"req":fmtPlain(e.t)):""}</td>`}).join("")}</tr>`).join("");
+    return `<details class="route"><summary><span class="bar" style="background:${r.color}"></span><div><h3>${esc(r.name)}</h3><p>${esc(r.days)}, ${fmtPlain(first)} to ${fmtPlain(lastT)}</p></div><span class="tag ${on?"on":"off"}">${on?"Running":"Not running"}</span></summary><div class="scroll"><table>${head}${body}</table></div><p class="hint" style="padding:0 12px 12px">req = drop-off on request only. <a href="${r.url}">Official timetable ↗</a></p></details>`;
+  }).join("");
+}
+
+// Remember which table row each stop came from, for the Routes tab
+for(const id in R){const r=R[id],grid=r.rows;for(const c of r.cols){let ri=0;for(const e of c){while(ri<grid.length&&grid[ri][0]!==e.s)ri++;e.row=ri;ri++}}}
+
+// ---------- Live map ----------
+const LIVE="https://cattracks.transloc.com/Services/JSONPRelay.svc/",KEY="8882812681";
+const LMAP={"C1":"C1","C2":"C2","FastCat":"FC","FastCat 2":"FC2","G Route":"G","BobCat Express":"BX","E1":"E1","E2":"E2","Yosemite Express":"YX"};
+const SHORT={BX:"BX",C1:"C1",C2:"C2",FC:"FC",FC2:"FC2",G:"G",YX:"YX",E1:"E1",E2:"E2"};
+let map=null,mode=null,lroutes={},rsInfo={},stopMarkers={},vMarkers={},vehicles=[],arrivals=[],arrAt=0,vehAt=0,followId=null,liveTimer=null,tickN=0,hiddenR=new Set(),liveBusy=false;
+const ts=v=>{const m=/Date\((-?\d+)/.exec(v||"");return m?+m[1]:0};
+function jsonp(url){return new Promise((res,rej)=>{const cb="ct"+Date.now()+Math.floor(Math.random()*1e6),s=document.createElement("script");const done=()=>{clearTimeout(t);delete window[cb];s.remove()};const t=setTimeout(()=>{done();rej(new Error("timeout"))},12000);window[cb]=d=>{done();res(d)};s.onerror=()=>{done();rej(new Error("load"))};s.src=url+"&method="+cb;document.head.appendChild(s)})}
+async function api(m,q=""){
+  const url=`${LIVE}${m}?apiKey=${KEY}${q}`;
+  if(mode!=="jsonp"){try{const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error(r.status);const d=await r.json();mode="fetch";return d}catch(e){if(mode==="fetch")throw e}}
+  const d=await jsonp(url);mode="jsonp";return d;
+}
+function loadLeaflet(){
+  if(window.L)return Promise.resolve();
+  return new Promise((res,rej)=>{
+    const c=document.createElement("link");c.rel="stylesheet";c.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css";document.head.appendChild(c);
+    const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";s.onload=res;s.onerror=rej;document.head.appendChild(s);
+  });
+}
+function decode(str){let i=0,lat=0,lng=0;const out=[];while(i<str.length){for(const k of[0,1]){let b,sh=0,r=0;do{b=str.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);const d=r&1?~(r>>1):r>>1;if(k)lng+=d;else lat+=d}out.push([lat/1e5,lng/1e5])}return out}
+const eta=s=>s<60?"arriving":`${Math.round(s/60)} min`;
+const liveMsg=t=>{$("liveMsg").textContent=t};
+function failMsg(){
+  liveMsg("Couldn't reach the live tracker right now. It will keep trying.");
+}
+async function startLive(){
+  if(liveBusy)return;liveBusy=true;
+  try{
+    if(!map){
+      await loadLeaflet();
+      map=L.map("map",{zoomControl:true}).setView([37.333,-120.468],13);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap contributors"}).addTo(map);
+      map.on("dragstart",()=>{if(followId!=null){followId=null;drawLive()}});
+    }
+    setTimeout(()=>map.invalidateSize(),50);
+    if(!Object.keys(lroutes).length)await loadRoutes();
+    await tick(true);
+    clearInterval(liveTimer);liveTimer=setInterval(()=>tick(false),5000);
+  }catch(e){failMsg()}
+  liveBusy=false;
+}
+function stopLive(){clearInterval(liveTimer);liveTimer=null}
+async function loadRoutes(){
+  const rs=await api("GetRoutesForMapWithScheduleWithEncodedLine");
+  const group=L.featureGroup();
+  for(const r of rs){
+    if(r.IsVisibleOnMap===false)continue;
+    const id=LMAP[r.Description],color=id?R[id].color:(r.MapLineColor||"#444");
+    const o=lroutes[r.RouteID]={id:r.RouteID,name:id?R[id].name:r.Description,short:id?SHORT[id]:r.Description.split(/\s+/).map(w=>w[0]).join("").slice(0,3).toUpperCase(),color,running:r.IsRunning!==false};
+    o.line=L.polyline(r.EncodedPolyline?decode(r.EncodedPolyline):[],{color,weight:4,opacity:.7}).addTo(map);
+    if(r.EncodedPolyline)group.addLayer(o.line);
+    for(const s of r.Stops||[]){
+      if(/buffer/i.test(s.Name||s.Description||""))continue;
+      rsInfo[s.RouteStopID]={name:s.Name||s.Description,addr:s.AddressID,route:r.RouteID};
+      if(!stopMarkers[s.AddressID]){
+        const m=L.circleMarker([s.Latitude,s.Longitude],{radius:6,color:"#002856",weight:2,fillColor:"#fff",fillOpacity:1}).addTo(map);
+        m.bindPopup("");m.on("click",()=>m.setPopupContent(stopPopup(s.AddressID,s.Name||s.Description)));
+        stopMarkers[s.AddressID]=m;
+      }
+    }
+  }
+  if(group.getLayers().length)map.fitBounds(group.getBounds(),{padding:[10,10]});
+  $("liveChips").innerHTML=Object.values(lroutes).map(o=>`<button type="button" data-r="${o.id}" aria-pressed="${!hiddenR.has(o.id)}"><span class="chip" style="background:${o.color}">${esc(o.short)}</span>${esc(o.name)}</button>`).join("");
+}
+function stopPopup(addr,name){
+  const age=(Date.now()-arrAt)/1000,rows=[];
+  for(const a of arrivals){const inf=rsInfo[a.RouteStopID];if(!inf||inf.addr!==addr)continue;for(const v of a.VehicleEstimates||[])if(v.OnRoute!==false)rows.push({r:lroutes[a.RouteID],sec:Math.max(0,v.SecondsToStop-age)})}
+  rows.sort((a,b)=>a.sec-b.sec);
+  const list=rows.filter(x=>x.r&&!hiddenR.has(x.r.id)).slice(0,5).map(x=>`<div><span class="chip" style="background:${x.r.color}">${esc(x.r.short)}</span>${eta(x.sec)}</div>`).join("");
+  return `<b>${esc(name)}</b>${list||"<div>No live estimates right now.</div>"}`;
+}
+function nextFor(vid){
+  const age=(Date.now()-arrAt)/1000,out=[];
+  for(const a of arrivals)for(const v of a.VehicleEstimates||[])if(v.VehicleID===vid&&v.OnRoute!==false&&rsInfo[a.RouteStopID])out.push({name:rsInfo[a.RouteStopID].name,sec:Math.max(0,v.SecondsToStop-age)});
+  out.sort((a,b)=>a.sec-b.sec);
+  const seen=new Set();return out.filter(x=>!seen.has(x.name)&&seen.add(x.name)).slice(0,4);
+}
+async function tick(first){
+  if(document.hidden||st.tab!=="p-live")return;
+  try{
+    vehicles=await api("GetMapVehiclePoints","&isPublicMap=true");vehAt=Date.now();
+    if(first||tickN%3===0){try{arrivals=await api("GetRouteStopArrivals");arrAt=Date.now()}catch(e){}}
+    tickN++;drawLive();
+  }catch(e){failMsg()}
+}
+function drawLive(){
+  const seen=new Set();
+  for(const v of vehicles){
+    const r=lroutes[v.RouteID]||{color:"#555",short:"?",name:"Unknown route",id:v.RouteID};
+    if(hiddenR.has(r.id))continue;seen.add(v.VehicleID);
+    const html=`<div class="vb${v.VehicleID===followId?" sel":""}" style="--c:${r.color}"><span class="ar" style="transform:rotate(${+v.Heading||0}deg)"></span>${esc(r.short)}</div>`;
+    const icon=L.divIcon({html,className:"",iconSize:[34,34],iconAnchor:[17,17]});
+    let m=vMarkers[v.VehicleID];
+    if(!m){m=vMarkers[v.VehicleID]=L.marker([v.Latitude,v.Longitude],{icon,zIndexOffset:1000}).addTo(map);m.on("click",()=>follow(v.VehicleID))}
+    else{m.setLatLng([v.Latitude,v.Longitude]);m.setIcon(icon)}
+  }
+  for(const k in vMarkers)if(!seen.has(+k)){map.removeLayer(vMarkers[k]);delete vMarkers[k]}
+  for(const o of Object.values(lroutes)){const show=!hiddenR.has(o.id);if(show&&!map.hasLayer(o.line))o.line.addTo(map);if(!show&&map.hasLayer(o.line))map.removeLayer(o.line)}
+  const f=vehicles.find(v=>v.VehicleID===followId);
+  if(f)map.panTo([f.Latitude,f.Longitude],{animate:true});
+  const vis=vehicles.filter(v=>!hiddenR.has((lroutes[v.RouteID]||{}).id??v.RouteID));
+  liveMsg(`Updated ${new Date(vehAt).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",second:"2-digit"})} · ${vis.length} bus${vis.length===1?"":"es"} out`);
+  $("buses").innerHTML=vis.length?vis.slice().sort((a,b)=>(lroutes[a.RouteID]?.name||"").localeCompare(lroutes[b.RouteID]?.name||"")).map(v=>{
+    const r=lroutes[v.RouteID]||{color:"#555",short:"?",name:"Unknown route"},n=nextFor(v.VehicleID)[0];
+    const where=!v.IsOnRoute?"Off route":n?`Next: ${esc(n.name)}, ${eta(n.sec)}`:"No estimate yet";
+    return `<button type="button" class="busrow${v.VehicleID===followId?" on":""}" data-v="${v.VehicleID}"><div>${chip_r(r)}<b>${esc(v.Name)}</b><div class="via">${where}</div></div><div class="cd">${(+v.GroundSpeed||0)>1?"moving":"stopped"}<small>${(v.Seconds|0)}s ago</small></div></button>`}).join(""):`<div class="empty">No buses are out right now.</div>`;
+  if(f){
+    const r=lroutes[f.RouteID]||{name:"Unknown route"},n=nextFor(f.VehicleID);
+    $("follow").innerHTML=`<div class="fol"><h3>Following ${esc(f.Name)} · ${esc(r.name)}</h3>${n.length?`<ol>${n.map(x=>`<li>${esc(x.name)}: ${eta(x.sec)}</li>`).join("")}</ol>`:"<p>No stop estimates for this bus yet.</p>"}<button type="button" id="unfollow">Stop following</button></div>`;
+  }else $("follow").innerHTML="";
+}
+const chip_r=r=>`<span class="chip" style="background:${r.color}">${esc(r.short)}</span>`;
+function follow(id){followId=id;drawLive();const f=vehicles.find(v=>v.VehicleID===id);if(f)map.setView([f.Latitude,f.Longitude],Math.max(map.getZoom(),15));$("map").scrollIntoView({behavior:"smooth",block:"start"})}
+$("buses").addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(b)follow(+b.dataset.v)});
+$("follow").addEventListener("click",e=>{if(e.target.id==="unfollow"){followId=null;drawLive()}});
+$("liveChips").addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(!b)return;const id=+b.dataset.r;hiddenR.has(id)?hiddenR.delete(id):hiddenR.add(id);b.setAttribute("aria-pressed",!hiddenR.has(id));if(map)drawLive()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&st.tab==="p-live")tick(false)});
+const syncLive=()=>{if(st.tab==="p-live")startLive();else stopLive()};
+
+for(const b of document.querySelectorAll("nav button"))b.addEventListener("click",()=>{st.tab=b.dataset.p;save();render();syncLive()});
+$("stop").addEventListener("change",e=>{st.stop=e.target.value;st.allDeps=false;save();render()});
+$("from").addEventListener("change",e=>{st.from=e.target.value;st.allTrips=false;save();render()});
+$("to").addEventListener("change",e=>{st.to=e.target.value;st.allTrips=false;save();render()});
+$("swap").addEventListener("click",()=>{[st.from,st.to]=[st.to,st.from];save();render()});
+$("presets").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const p=presets[+b.dataset.i];st.from=p[0];st.to=p[1];st.allTrips=false;save();render()});
+$("day").addEventListener("change",e=>{st.day=e.target.value||null;render()});
+$("todayBtn").addEventListener("click",()=>{st.day=null;render()});
+$("moreDeps").addEventListener("click",()=>{st.allDeps=true;render()});
+$("moreTrips").addEventListener("click",()=>{st.allTrips=true;render()});
+render();syncLive();
+setInterval(render,30000);
+}
+</script>
+</body>
+</html>
