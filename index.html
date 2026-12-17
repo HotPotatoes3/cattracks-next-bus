@@ -37,6 +37,7 @@ select:focus-visible,input:focus-visible,button:focus-visible,a:focus-visible{ou
 .swap{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
 .datebox{display:flex;gap:8px;align-items:end;margin-bottom:14px}
 .datebox div{flex:1}
+main.wrap:has(#p-live:not([hidden])) .datebox{display:none}
 .today{height:46px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .chips button{border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:8px 12px;font:600 14px Barlow,sans-serif;cursor:pointer;min-height:40px}
@@ -108,7 +109,6 @@ th:first-child,td:first-child{position:sticky;left:0;background:var(--card);max-
 @media (min-width:900px) and (min-height:700px){#map{height:min(calc(100vh - 200px),680px)}}
 @media (min-width:1100px){
 body:has(#p-live:not([hidden])) header .wrap,main.wrap:has(#p-live:not([hidden])){max-width:1180px}
-main.wrap:has(#p-live:not([hidden])) .datebox{max-width:560px}
 #p-live:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:24px;align-items:start}
 #p-live>*{grid-column:2}
 #p-live>#liveChips{grid-column:1/-1}
@@ -398,8 +398,9 @@ function render(){
   const day=st.day||today,isToday=day===today,sv=service(day);
   $("clock").textContent=fmtPlain(now).toUpperCase();
   $("day").value=day;
-  $("svc").innerHTML=`<b>${esc(nice(day))}${isToday?" (today)":""}</b> · ${esc(sv.msg)}`;
-  $("warn").innerHTML=sv.warn?`<div class="warn">${esc(sv.warn)}</div>`:"";
+  const live=st.tab==="p-live",hd=live?today:day,hsv=live?service(today):sv;
+  $("svc").innerHTML=`<b>${esc(nice(hd))}${hd===today?" (today)":""}</b> · ${esc(hsv.msg)}`;
+  $("warn").innerHTML=hsv.warn?`<div class="warn">${esc(hsv.warn)}</div>`:"";
   for(const b of document.querySelectorAll("nav button"))b.setAttribute("aria-selected",b.dataset.p===st.tab);
   for(const p of document.querySelectorAll(".panel"))p.hidden=p.id!==st.tab;
   $("stop").value=st.stop;$("from").value=st.from;$("to").value=st.to;
