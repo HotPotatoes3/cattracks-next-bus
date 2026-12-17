@@ -88,7 +88,7 @@ th,td{padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap;tex
 th:first-child,td:first-child{position:sticky;left:0;background:var(--card);max-width:150px;white-space:normal;font-weight:600}
 .src{font-size:13px;color:var(--mute);padding:20px 16px 36px;border-top:1px solid var(--line);margin-top:20px}
 .src p{margin:0 0 8px}
-.fb{display:inline-block;margin:4px 0 14px;padding:10px 16px;border-radius:999px;background:var(--gold);color:#1b1400;font:700 15px Barlow,sans-serif;text-decoration:none}
+.fbx{margin:4px 0 14px}.fb{display:inline-block;padding:10px 16px;border-radius:999px;background:var(--gold);color:#1b1400;font:700 15px Barlow,sans-serif;cursor:pointer;list-style:none}.fb::-webkit-details-marker{display:none}.fbx[open] .fb{margin-bottom:10px}.fbx iframe{display:block;width:100%;height:620px;border:1px solid var(--line);border-radius:12px;background:#fff}
 #map{height:min(60vh,520px);border-radius:12px;border:1px solid var(--line);background:var(--soft);z-index:0}
 .sub{font:700 20px/1.2 Barlow,sans-serif;margin:18px 0 8px}
 .busrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;width:100%;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:16px Barlow,sans-serif;cursor:pointer;min-height:52px}
@@ -164,8 +164,12 @@ th:first-child,td:first-child{position:sticky;left:0;background:var(--card);max-
 </main>
 
 <footer class="src wrap">
-  <a class="fb" href="https://github.com/HotPotatoes3/cattracks-next-bus/issues/new?template=feedback.yml" target="_blank" rel="noopener">Send feedback</a>
-  <p>Spotted a wrong time or have an idea? The feedback form opens on GitHub and needs a free GitHub account. What you write there is public.</p>
+  <details class="fbx">
+    <summary class="fb">Send feedback</summary>
+    <p>Spotted a wrong time or have an idea? No account needed, and only the page's maker sees what you send.</p>
+    <iframe src="https://docs.google.com/forms/d/e/1FAIpQLScd-K-VOXBlSQ9EBclHcCKoFQDbvV3F4uxSyXLEFkkdUhxJSg/viewform?embedded=true" loading="lazy" title="Feedback form">Loading…</iframe>
+    <p><a href="https://docs.google.com/forms/d/e/1FAIpQLScd-K-VOXBlSQ9EBclHcCKoFQDbvV3F4uxSyXLEFkkdUhxJSg/viewform" target="_blank" rel="noopener">Open the form in a new tab</a></p>
+  </details>
   <p>Timetables copied from UC Merced TAPS route pages on Dec 17, 2026 (Bobcat Express, C-1, C-2, E-1, E-2, FastCat, FastCat 2, G Line, Yosemite Express). Break days follow the TAPS Fall Finals and Winter Break 2026-2027 calendar. Times are not live.</p>
   <p>Live bus positions and arrival estimates come from the CatTracks live tracker's public map feed, the same data its map uses. It isn't an official API, so it could change without notice.</p>
   <p>Not included yet: Route UC and the Merced city M routes, and the Resident Special that runs on some break days.</p>
