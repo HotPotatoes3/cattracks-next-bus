@@ -113,6 +113,7 @@ th:first-child,td:first-child{position:sticky;left:0;background:var(--card);max-
 .fol ol{margin:0 0 10px;padding-left:20px}
 .fol button{background:var(--gold);color:#1b1400;border:0;border-radius:999px;padding:8px 14px;font:700 14px Barlow,sans-serif;min-height:40px;cursor:pointer}
 .chips button[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+@media (max-width:640px){#liveChips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}#liveChips::-webkit-scrollbar{display:none}#liveChips button{flex:0 0 auto}}
 .vb{width:34px;height:34px;border-radius:50%;background:var(--c);color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);display:grid;place-items:center;font:700 11px/1 Barlow,sans-serif;position:relative}
 .vb .ar{position:absolute;inset:-8px;pointer-events:none}
 .vb .ar::before{content:"";position:absolute;left:50%;top:0;margin-left:-5px;border:5px solid transparent;border-bottom:7px solid var(--c);border-top:0}
@@ -271,7 +272,7 @@ input[type=search]{padding-left:40px;background-image:url("data:image/svg+xml,%3
   <p>Timetables copied from UC Merced TAPS route pages on Dec 17, 2026 (Bobcat Express, C-1, C-2, E-1, E-2, FastCat, FastCat 2, G Line, Yosemite Express). Break days follow the TAPS Fall Finals and Winter Break 2026-2027 calendar. Times are not live.</p>
   <p>Live bus positions and arrival estimates come from the CatTracks live tracker's public map feed, the same data its map uses. It isn't an official API, so it could change without notice.</p>
   <p id="placesNote">Place search looks first in a list of Merced restaurants, shops and other places from the Overture Maps Foundation places data, then in Photon by komoot, or OpenStreetMap's Nominatim search when Photon is busy, both with OpenStreetMap data, and walking routes come from the OpenStreetMap routing service run by FOSSGIS. If you choose My current location, your location is sent only to that routing service.</p>
-  <p>Route UC and the Merced city M routes (M1 to M7) are Merced County Transit's routes, called The Bus, not CatTracks. Their times come from The Bus's public schedule feed (GTFS) and are rebuilt every week. Only the timed stops are listed, and they aren't on the live map. Route UC follows the TAPS break calendar.</p>
+  <p>Route UC and the Merced city M routes (M1 to M7) are Merced County Transit's routes, called The Bus, not CatTracks. Their times come from The Bus's public schedule feed (GTFS) and are rebuilt every week. Only the timed stops are listed. Route UC follows the TAPS break calendar. Their live positions come from The Bus's public real-time feed (GTFS-realtime), passed through this site's own relay. The Bus doesn't share arrival estimates there, so city buses show position only.</p>
   <p>Not included: the Resident Special that runs on some break days, because TAPS hasn't posted its times for this break.</p>
   <p>Visits are counted with GoatCounter, which sets no cookies and doesn't track you across sites.</p>
   <p>A student-made page. It is not affiliated with or endorsed by UC Merced or TAPS.</p>
