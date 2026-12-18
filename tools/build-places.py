@@ -1,6 +1,6 @@
 # Builds data/places.json: named places around Merced from the Overture Maps places dataset.
 # Run on GitHub Actions (needs duckdb and network access to the public Overture bucket).
-import json, subprocess, sys, duckdb
+import json, re, subprocess, sys, duckdb
 
 BBOX = (-120.62, 37.22, -120.36, 37.43)  # Merced, Atwater edge to UC Merced
 OUT = "data/places.json"
@@ -28,10 +28,17 @@ def main():
     """).fetchall()
     seen, places = set(), []
     for name, cat, conf, lat, lng, addr in rows:
-        key = (name.strip().lower(), round(lat, 3), round(lng, 3))
-        if key in seen:
+        nm = re.sub(r"[^a-z0-9]+", " ", name.lower()).strip()
+        keys = [(nm, round(lat, 3), round(lng, 3))]
+        # The same business is sometimes listed twice at one address with the street spelled
+        # differently ("M L King Jr Way", "Martin Luther King Jr Way"); keep the surer one.
+        m = re.match(r"\s*(\d+)\s+(.*)", (addr or "").lower())
+        if m:
+            words = re.sub(r"[^a-z0-9 ]+", " ", m.group(2)).split()
+            keys.append((nm, m.group(1), " ".join(words[-2:])))
+        if any(k in seen for k in keys):
             continue
-        seen.add(key)
+        seen.update(keys)
         places.append([name.strip(), lat, lng, (cat or "").replace("_", " "), (addr or "").strip(), round(conf, 2)])
     if len(places) < 500:
         sys.exit(f"Only {len(places)} places found, keeping the old file")
