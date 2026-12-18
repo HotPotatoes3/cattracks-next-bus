@@ -420,9 +420,9 @@ function cityEst(id,stop,t){
   return best;
 }
 function cityLiveText(){
-  const {id,stop,t}=openInfo,r=R[id],e=cityEst(id,stop,t),{min}=laNow(),nm=esc(S[stop].replace(/\.$/,""));
+  const {id,stop,t}=openInfo,e=cityEst(id,stop,t),{min}=laNow(),nm=esc(S[stop].replace(/\.$/,"")),rn=esc(R[id].name.replace(" (city bus)",""));
   if(e){const l=Math.round(e.late),how=l>=1?`${l} min late`:l<=-1?`${-l} min early`:"on time";
-    return e.sec<60?`<span class="dot"></span>Live estimate from The Bus: this ${esc(r.name)} bus is <b>arriving</b> at ${nm} now (${how}).`:`<span class="dot"></span>Live estimate from The Bus: this ${esc(r.name)} bus reaches ${nm} in <b>${eta(e.sec)}</b>, at ${fmtPlain(Math.round(e.pm))} (${how}).`}
+    return e.sec<60?`<span class="dot"></span>Live estimate from The Bus: this ${rn} bus is <b>arriving</b> at ${nm} now (${how}).`:`<span class="dot"></span>Live estimate from The Bus: this ${rn} bus reaches ${nm} in <b>${eta(e.sec)}</b>, at ${fmtPlain(Math.round(e.pm))} (${how}).`}
   if(t-min<-5)return `This bus is past its scheduled time at ${nm} and The Bus has no estimate for it, so it has most likely left.`;
   return `The Bus has no live estimate for this trip yet, so the times above are its published schedule.`;
 }
