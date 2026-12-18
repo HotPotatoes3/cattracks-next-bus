@@ -399,13 +399,14 @@ for(const el of [$("deps"),$("trips")])el.addEventListener("click",e=>{
 // ---------- Live map ----------
 const LIVE="https://cattracks.transloc.com/Services/JSONPRelay.svc/",KEY="8882812681";
 const RT="https://rt.mercednextbus.com/vehicles";
-let cityVeh=[],cityAt=0,cityTrips=[],G2C=null;
+let CITYPTS=null,cityVeh=[],cityAt=0,cityTrips=[],G2C=null;
 // The Bus's stop ids for each timed stop code, from data/thebus-stops.geojson
 async function cityStops(){
   if(G2C)return;
   try{const r=await fetch("data/thebus-stops.geojson");if(!r.ok)return;const g=await r.json(),m={};
-    for(const f of g.features||[]){const p=f.properties||{};if(p.code&&p.gtfsStopId)m[String(p.gtfsStopId)]=p.code}
-    G2C=m}catch(e){}
+    const pts=[];for(const f of g.features||[]){const p=f.properties||{};if(p.code&&p.gtfsStopId)m[String(p.gtfsStopId)]=p.code;
+      const c=f.geometry&&f.geometry.coordinates;if(p.code&&c)pts.push({id:String(p.gtfsStopId||pts.length),code:p.code,lat:+c[1],lng:+c[0],crt:new Set(p.routes||[])})}
+    G2C=m;CITYPTS=pts}catch(e){}
 }
 const cityCode=sid=>(G2C&&G2C[sid])||(S["B"+sid]?"B"+sid:null);
 // The Bus's own predicted arrival for a scheduled city trip at a stop: the prediction
@@ -589,12 +590,15 @@ const estWalk=m=>Math.max(1,Math.round(m*1.3/80));
 const walkTxt=(w,f)=>f==="card"?`a ${w.min} min walk (${dist(w.m)})`:f==="walk"?`${w.min} min walk (${dist(w.m)})`:`${w.min} min (${dist(w.m)})`;
 async function stopsGeo(){
   if(stopGeo)return stopGeo;
-  await routeData();
+  await routeData();if(CITY.ok)await cityStops();
   const seen={};
-  for(const r of rawRoutes||[]){if(r.IsVisibleOnMap===false)continue;
-    for(const s of r.Stops||[]){if(/buffer/i.test(s.Name||s.Description||"")||seen[s.AddressID]||!s.Latitude)continue;
-      const code=CODE[s.AddressID]||null;seen[s.AddressID]={addr:s.AddressID,name:code?S[code]:(s.Name||s.Description),lat:+s.Latitude,lng:+s.Longitude,code}}}
-  for(const c in CITY.stops){const x=CITY.stops[c];seen["c"+c]={addr:"c"+c,name:S[c],lat:x.lat,lng:x.lng,code:c,city:true}}
+  for(const r of rawRoutes||[]){if(r.IsVisibleOnMap===false)continue;const rid=LMAP[r.Description]||null;
+    for(const s of r.Stops||[]){if(/buffer/i.test(s.Name||s.Description||"")||!s.Latitude)continue;
+      if(seen[s.AddressID]){if(rid)seen[s.AddressID].rt.add(rid);continue}
+      const code=CODE[s.AddressID]||null;seen[s.AddressID]={addr:s.AddressID,name:code?S[code]:(s.Name||s.Description),lat:+s.Latitude,lng:+s.Longitude,code,rt:new Set(rid?[rid]:[])}}}
+  // City bus stops, one point per side of the street, each with the city routes that stop there
+  if(CITYPTS&&CITYPTS.length){for(const x of CITYPTS)if(S[x.code])seen["g"+x.id]={addr:"g"+x.id,name:S[x.code],lat:x.lat,lng:x.lng,code:x.code,city:true,crt:x.crt}}
+  else for(const c in CITY.stops){const x=CITY.stops[c];seen["c"+c]={addr:"c"+c,name:S[c],lat:x.lat,lng:x.lng,code:c,city:true}}
   stopGeo=Object.values(seen);if(!stopGeo.length)throw new Error("no stops");return stopGeo;
 }
 function plabel(f){const p=f.properties||{},street=[p.housenumber,p.street].filter(Boolean).join(" ");
@@ -641,6 +645,17 @@ async function searchGoogle(q){
   if(gDead)throw new Error("auth");
   return (suggestions||[]).filter(x=>x.placePrediction).map(x=>{const pp=x.placePrediction,main=pp.mainText?pp.mainText.text:pp.text.text;
     return {name:main,sub:String(pp.secondaryText?pp.secondaryText.text:"").replace(/, (USA|United States)$/,""),gp:pp}});
+}
+// A chain with several places in Merced (like Starbucks): one Google text search gets every one of them with its
+// location and whether it's open for business, so they can be ranked by bus. Kept per name for the visit.
+const chainCache={};
+async function googleChain(name){
+  const k=norm(name);if(chainCache[k])return chainCache[k];
+  const lib=await loadGoogle();
+  const {places}=await lib.Place.searchByText({textQuery:name,fields:["displayName","formattedAddress","location","businessStatus","primaryTypeDisplayName"],locationRestriction:MERCED_BOX,maxResultCount:20,language:"en",region:"us"});
+  const out=(places||[]).filter(p=>p.location&&(!p.businessStatus||p.businessStatus==="OPERATIONAL")&&norm(p.displayName).startsWith(k))
+    .map(p=>({name:p.displayName,sub:[p.primaryTypeDisplayName,String(p.formattedAddress||"").replace(/, (USA|United States)$/,"")].filter(Boolean).join(" \u00b7 "),lat:p.location.lat(),lng:p.location.lng(),g:true}));
+  return chainCache[k]=out;
 }
 // Google suggestions have no location until one is picked, which is fetched once per search session
 async function gLocate(p){
@@ -698,19 +713,33 @@ async function rankSame(hits){
 }
 function showSug(msg){const b=$("psug");
   if(!sugs.length&&!msg){b.hidden=true;b.innerHTML="";return}
-  b.hidden=false;const fromG=sugs.some(p=>p.gp);b.innerHTML=sugs.map((p,i)=>`<button type="button" role="option" data-i="${i}"${p.tag?' class="top"':""}>${esc(p.name)}${p.tag?` <em>${esc(p.tag)}</em>`:""}${p.sub?`<span>${esc(p.sub)}</span>`:""}${p.near?`<span class="nr">${esc(p.near)}</span>`:""}</button>`).join("")+(msg?`<p>${esc(msg)}</p>`:"")+(fromG?`<span class="gattr">Google Maps</span>`:"")}
+  b.hidden=false;const fromG=sugs.some(p=>p.gp||p.g);b.innerHTML=sugs.map((p,i)=>`<button type="button" role="option" data-i="${i}"${p.tag?' class="top"':""}>${esc(p.name)}${p.tag?` <em>${esc(p.tag)}</em>`:""}${p.sub?`<span>${esc(p.sub)}</span>`:""}${p.near?`<span class="nr">${esc(p.near)}</span>`:""}</button>`).join("")+(msg?`<p>${esc(msg)}</p>`:"")+(fromG?`<span class="gattr">Google Maps</span>`:"")}
 async function runSearch(q,pickFirst){
   const [stopHits,placeHits0]=await Promise.all([localStops(q),localPlaces(q)]);
-  const placeHits=await rankSame(placeHits0);
-  const local=[...stopHits.slice(0,placeHits.length?2:3),...placeHits];let remote=[],failed=false;
-  let viaG=false;
+  let remote=[],failed=false,viaG=false;
+  // Google Maps comes first. The Overture list fills in only what Google doesn't have, or everything if Google is down.
   if(!gDead){try{remote=await searchGoogle(q);viaG=true}catch(err){gDead=true}}
-  if(!viaG){try{remote=await searchPlaces(q)}catch(err){if(err.name==="AbortError")return;failed=true}
-    if(failed&&pickFirst){try{remote=await searchNomi(q);failed=false}catch(e){}}}
-  if($("pq").value.trim()!==q)return;
-  remote=remote.filter(r=>!local.some(l=>sameSpot(l,r)));
-  if(local.length&&failed)failed=false;
-  sugs=[...local,...remote].slice(0,8);
+  if(viaG){
+    const cnt={};for(const r of remote){const k=norm(r.name);cnt[k]=(cnt[k]||0)+1}
+    const chains=Object.keys(cnt).filter(k=>cnt[k]>1);
+    for(const k of chains){let all=null;try{all=await googleChain(remote.find(r=>norm(r.name)===k).name)}catch(e){}
+      if(!all||all.length<2)continue;const i=remote.findIndex(r=>norm(r.name)===k);
+      remote=remote.filter(r=>norm(r.name)!==k);remote.splice(i,0,...await rankSame(all))}
+    if($("pq").value.trim()!==q)return;
+    const gNames=new Set(remote.map(r=>norm(r.name)));
+    const extra=placeHits0.filter(l=>!gNames.has(norm(l.name))&&!remote.some(r=>sameSpot(l,r)));
+    const local=stopHits.slice(0,2);
+    sugs=[...local,...remote,...await rankSame(extra)].slice(0,10);
+  }else{
+    const placeHits=await rankSame(placeHits0);
+    const local=[...stopHits.slice(0,placeHits.length?2:3),...placeHits];
+    try{remote=await searchPlaces(q)}catch(err){if(err.name==="AbortError")return;failed=true}
+    if(failed&&pickFirst){try{remote=await searchNomi(q);failed=false}catch(e){}}
+    if($("pq").value.trim()!==q)return;
+    remote=remote.filter(r=>!local.some(l=>sameSpot(l,r)));
+    if(local.length&&failed)failed=false;
+    sugs=[...local,...remote].slice(0,8);
+  }
   if(pickFirst&&sugs[0]){pick(sugs[0]);return}
   showSug(failed?(pickFirst?"Place search isn't responding right now. Try again in a moment.":"Press Enter or Search on your keyboard to look this up."):sugs.length?null:"No matches around Merced. Try a street address or another name.");
 }
@@ -724,7 +753,7 @@ async function pick(p){$("pq").value=p.name;sugs=[];showSug();$("pq").blur();
     try{p=await gLocate(p)}catch(e){gTok=null;$("pres").innerHTML=`<div class="empty">Couldn't look up that place right now. Try again, or search for its street address.</div>`;return}}
   st.place={name:p.name,sub:p.sub,lat:p.lat,lng:p.lng};save();plan()}
 $("pfrom").addEventListener("change",e=>{st.pfrom=e.target.value;save();plan()});
-if(!gDead&&$("placesNote"))$("placesNote").textContent="Place search looks first in a list of Merced restaurants, shops and other places from the Overture Maps Foundation places data, then in Google Maps, and in Photon or OpenStreetMap's Nominatim search if Google isn't available. What you type in the search box is sent to those services. Walking routes come from the OpenStreetMap routing service run by FOSSGIS. If you choose My current location, your location is sent only to that routing service.";
+if(!gDead&&$("placesNote"))$("placesNote").textContent="Place search looks first in Google Maps, then in a list of Merced restaurants, shops and other places from the Overture Maps Foundation places data for anything Google doesn't have, and in Photon or OpenStreetMap's Nominatim search if Google isn't available. What you type in the search box is sent to those services. Walking routes come from the OpenStreetMap routing service run by FOSSGIS. If you choose My current location, your location is sent only to that routing service.";
 function myLoc(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error("none"));navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),rej,{enableHighAccuracy:true,timeout:12000,maximumAge:60000})})}
 function nextTrip(sv,from,to,after){
   let best=null;
@@ -756,21 +785,28 @@ function gLinks(o,P){
   return `<div class="plinks"><a class="go" href="https://www.google.com/maps/dir/?api=1${org}&destination=${dst}&travelmode=transit" target="_blank" rel="noopener">Transit directions in Google Maps ↗</a><a class="go alt" href="https://www.google.com/maps/dir/?api=1${org}&destination=${dst}&travelmode=walking" target="_blank" rel="noopener">Walking directions in Google Maps ↗</a></div>`;
 }
 // Every way there with one bus, or two buses that share a stop, from each starting stop to each stop near the place
+// Which side of the street a route stops on: a stop code can stand for two points (one each way).
+// The route's own point is used for walking, so a walk never starts on the wrong side of the road.
+let knownRt=new Set();
+const cShort=id=>R[id].uc?"UC":R[id].name.replace(" (city bus)","");
+function serves(s,id){if(R[id].city)return !!s.city&&(!s.crt||!s.crt.size||s.crt.has(cShort(id)));
+  return !s.city&&(!knownRt.has(id)||(s.rt&&s.rt.has(id)))}
+const at=(list,id)=>list.find(s=>serves(s,id))||list[0];
 function planTrips(sv,oc,dests,start,me){
-  const destSet=new Set(dests.map(c=>c.code)),dBy={};for(const c of dests)if(!dBy[c.code])dBy[c.code]=c;
+  const destSet=new Set(dests.map(c=>c.code)),dBy={};for(const c of dests)(dBy[c.code]||=[]).push(c);
   const oCodes=new Set(oc.map(o=>o.code)),into={},opts=[];
   for(const id of sv.ids)for(const b of R[id].blocks)for(let p=0;p<b.length-1;p++){const e=b[p];if(e.req||e.end)continue;const seen=new Set();
     for(let q=p+1;q<b.length;q++){const x=b[q];if(x.t-e.t>120||x.s===e.s)break;if(destSet.has(x.s)&&!seen.has(x.s)){seen.add(x.s);((into[x.s]||={})[e.s]||=[]).push({id,dep:e.t,arr:x.t,req:x.req})}}}
   for(const c in into)for(const k in into[c])into[c][k].sort((a,b)=>a.dep-b.dep);
   const add=(o,wo,legs,c)=>{const last=legs[legs.length-1],arrive=last.arr+c.w.min,walk=wo+c.w.min;
     opts.push({o,c,legs,wo,wd:c.w.min,arrive,walk,dep:legs[0].dep,score:arrive+Math.max(0,walk-20)*0.5+(legs.length-1)*8})};
-  for(const o of oc){const wo=me?o.w.min:0,after=start<0?-1:start+wo;
-    for(const id of sv.ids)for(const b of R[id].blocks)for(let p=0;p<b.length-1;p++){const e=b[p];if(e.s!==o.code||e.req||e.end||e.t<after)continue;const seen=new Set();
+  for(const o0 of oc)for(const id of sv.ids){const o=me&&o0.all?at(o0.all,id):o0,wo=me?o.w.min:0,after=start<0?-1:start+wo;
+    for(const b of R[id].blocks)for(let p=0;p<b.length-1;p++){const e=b[p];if(e.s!==o.code||e.req||e.end||e.t<after)continue;const seen=new Set();
       for(let q=p+1;q<b.length;q++){const x=b[q];if(x.t-e.t>120||oCodes.has(x.s))break;if(seen.has(x.s))continue;seen.add(x.s);
         const l1={id,dep:e.t,arr:x.t,req:x.req,from:o.code,to:x.s};
-        if(destSet.has(x.s))add(o,wo,[l1],dBy[x.s]);
-        else if(!x.req)for(const c of dests){const L=into[c.code]&&into[c.code][x.s];if(!L)continue;
-          const l2=L.find(y=>y.dep>=x.t+3&&y.dep<=x.t+60&&y.id!==id);if(l2)add(o,wo,[l1,{...l2,from:x.s,to:c.code}],c)}}}}
+        if(destSet.has(x.s))add(o,wo,[l1],at(dBy[x.s],id));
+        else if(!x.req)for(const code in dBy){const L=into[code]&&into[code][x.s];if(!L)continue;
+          const l2=L.find(y=>y.dep>=x.t+3&&y.dep<=x.t+60&&y.id!==id);if(l2)add(o,wo,[l1,{...l2,from:x.s,to:code}],at(dBy[code],l2.id))}}}}
   opts.sort((a,b)=>a.score-b.score||a.walk-b.walk||b.dep-a.dep);
   const out=[],seen=new Set();
   for(const x of opts){x.pat=x.o.code+"|"+x.legs.map(l=>l.id+":"+l.from+">"+l.to).join("|");const k=x.pat+"@"+x.dep;if(seen.has(k))continue;
@@ -794,17 +830,21 @@ async function plan(){
   if(me)origin={...me,name:"your location"};
   else{og=coded.filter(s=>s.code===st.pfrom).map(s=>({...s,d:hav(P,s)})).sort((a,b)=>a.d-b.d)[0];if(og)origin={lat:og.lat,lng:og.lng,name:S[st.pfrom]}}
   // Stops near the place, by real walking time (the straight line can cross rail tracks, canals and fences)
-  const cand=stops.map(s=>({...s,d:hav(P,s)})).sort((a,b)=>a.d-b.d).filter((s,i)=>i<12&&s.d<5000);
-  if(!cand.length)cand.push(stops.map(s=>({...s,d:hav(P,s)})).sort((a,b)=>a.d-b.d)[0]);
+  knownRt=new Set();for(const s of stops)if(s.rt)for(const r of s.rt)knownRt.add(r);
+  // A point that no route in the live tracker stops at today (like the far side of the street) isn't a place to get off
+  const usable=stops.filter(s=>s.city||!knownRt.size||!s.code||(s.rt&&s.rt.size));
+  const cand=usable.map(s=>({...s,d:hav(P,s)})).sort((a,b)=>a.d-b.d).filter((s,i)=>i<14&&s.d<5000);
+  if(!cand.length)cand.push(usable.map(s=>({...s,d:hav(P,s)})).sort((a,b)=>a.d-b.d)[0]);
   const wP=await walkTable(P,origin?[...cand,origin]:cand);if(my!==planN)return;
   cand.forEach((s,i)=>s.w=wP[i]);const directW=origin?wP[cand.length]:null;
   const near=cand.sort((a,b)=>a.w.min-b.w.min||a.w.m-b.w.m);
   const dests=byCode(near,4,15);
   let oc;
-  if(me){const oc0=coded.map(s=>({...s,d:hav(me,s)})).sort((a,b)=>a.d-b.d).filter((s,i)=>i<10);const wM=await walkTable(me,oc0);if(my!==planN)return;
-    oc0.forEach((s,i)=>s.w=wM[i]);oc=byCode(oc0.sort((a,b)=>a.w.min-b.w.min),3,12)}
+  if(me){const oc0=coded.filter(s=>usable.includes(s)).map(s=>({...s,d:hav(me,s)})).sort((a,b)=>a.d-b.d).filter((s,i)=>i<12);const wM=await walkTable(me,oc0);if(my!==planN)return;
+    oc0.forEach((s,i)=>s.w=wM[i]);oc0.sort((a,b)=>a.w.min-b.w.min||a.w.m-b.w.m);oc=byCode(oc0,3,12).map(o=>({...o,all:oc0.filter(s=>s.code===o.code)}))}
   else oc=[{code:st.pfrom,name:S[st.pfrom],lat:og?.lat,lng:og?.lng,d:0,w:{m:0,min:0}}];
-  const all0=planTrips(sv,oc,byCode(near,6,20),start,me),dir1=all0.filter(y=>y.legs.length===1),minDW=Math.min(...dir1.map(y=>y.walk));
+  const dCodes=new Set(byCode(near,6,20).map(s=>s.code));
+  const all0=planTrips(sv,oc,near.filter(s=>dCodes.has(s.code)),start,me),dir1=all0.filter(y=>y.legs.length===1),minDW=Math.min(...dir1.map(y=>y.walk));
   // A change of bus only stays if it saves real walking, or no single bus around the same time does about as well
   const all=all0.filter(x=>x.legs.length===1||x.walk<=minDW-5||!dir1.some(y=>y.dep>=x.dep-15&&y.arrive<=x.arrive+10&&y.walk<=x.walk+5));
   // Quickest: gets you there first. Least walking: the least walking in total, then the earliest of those.
@@ -820,10 +860,10 @@ async function plan(){
   // The closest stop counts only if one bus goes there from where you leave, with no change of bus
   const wd=nice(day).split(",")[0],dayTxt=isToday?"for the rest of today":"on "+wd,fromTxt=me?"the stops near you":S[st.pfrom];
   const oSet=new Set(oc.map(o=>o.code)),oAfter={};for(const o of oc)oAfter[o.code]=start<0?-1:start+(me?o.w.min:0);
-  const reach=new Set();
+  const reach={};
   for(const id of sv.ids)for(const bl of R[id].blocks)for(let p=0;p<bl.length-1;p++){const e=bl[p];if(!oSet.has(e.s)||e.req||e.end||e.t<oAfter[e.s])continue;
-    for(let q=p+1;q<bl.length;q++){const x=bl[q];if(x.t-e.t>120)break;reach.add(x.s)}}
-  const nd=near.find(s=>s.code&&(oSet.has(s.code)||reach.has(s.code)))||null;
+    for(let q=p+1;q<bl.length;q++){const x=bl[q];if(x.t-e.t>120)break;(reach[x.s]||=new Set()).add(id)}}
+  const nd=near.find(s=>s.code&&(oSet.has(s.code)||(reach[s.code]&&[...reach[s.code]].some(id=>serves(s,id)))))||null;
   const stopLine=(s,lead)=>`<p>${lead}: <b>${esc(s.name)}</b>, ${s.w.est?"about ":""}<span data-wk="${s.addr}" data-f="card">${walkTxt(s.w,"card")}</span>.</p>`;
   let why="";
   if(nd!==n0&&sv.ids.length){let any=false,later=false;
