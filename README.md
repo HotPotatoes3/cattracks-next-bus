@@ -1,4 +1,4 @@
-# CatTracks next bus
+# Merced Next Bus
 
 A phone-friendly UC Merced CatTracks bus page: next departures from any stop, trips between two stops, a live bus map with arrival estimates, and the full route timetables.
 
