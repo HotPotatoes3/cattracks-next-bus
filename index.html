@@ -142,6 +142,15 @@ p.grp{margin:0 2px 10px}
 .steps{margin:0;padding-left:20px}
 .steps li{margin:5px 0}
 .steps .chip{margin-right:4px}
+.pcard .nob{margin-top:6px;font-weight:600;color:light-dark(#9a3412,#fdba74)}
+.tlist{list-style:none;margin:0;padding:0}
+.tlist li{padding:8px 0;border-top:1px solid var(--line)}
+.tlist li:first-child{border-top:0;padding-top:2px}
+.tlist li.on .tl1 b{color:light-dark(#8a6400,var(--gold))}
+.tl1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.tl1 .dur{color:var(--mute);font-size:14px;white-space:nowrap}
+.tl2{margin-top:3px;font-size:14px;color:var(--mute);line-height:1.7}
+.tl2 .chip{font-size:12px;padding:1px 6px}
 .opt .ab2{margin-top:8px;background:none;border:0;padding:0;color:inherit;font:600 14px Barlow,sans-serif;text-decoration:underline;cursor:pointer;min-height:32px}
 .plinks{display:grid;gap:8px;margin:12px 0 4px}
 a.go{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center;padding:0 12px}
@@ -209,7 +218,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
     <select id="pfrom"></select>
     <div id="pres"></div>
     <div id="pmap" hidden></div>
-    <p class="hint">Search for any place, and this shows the closest CatTracks stops, the bus that gets you there and the walk from the stop. Bus times are from the printed timetables.</p>
+    <p class="hint">Search for any place, and this shows the closest bus stops, every bus or pair of buses that gets you there, and the walk from the stop. Bus times are from the printed timetables and The Bus's schedule.</p>
   </section>
 
   <section class="panel" id="p-live" hidden>
@@ -897,6 +906,29 @@ function gLinks(o,P){
   const dst=`${P.lat},${P.lng}`,org=o&&o.lat!=null?`&origin=${o.lat},${o.lng}`:"";
   return `<div class="plinks"><a class="go" href="https://www.google.com/maps/dir/?api=1${org}&destination=${dst}&travelmode=transit" target="_blank" rel="noopener">Transit directions in Google Maps ↗</a><a class="go alt" href="https://www.google.com/maps/dir/?api=1${org}&destination=${dst}&travelmode=walking" target="_blank" rel="noopener">Walking directions in Google Maps ↗</a></div>`;
 }
+// Every way there with one bus, or two buses that share a stop, from each starting stop to each stop near the place
+function planTrips(sv,oc,dests,start,me){
+  const destSet=new Set(dests.map(c=>c.code)),dBy={};for(const c of dests)if(!dBy[c.code])dBy[c.code]=c;
+  const oCodes=new Set(oc.map(o=>o.code)),into={},opts=[];
+  for(const id of sv.ids)for(const b of R[id].blocks)for(let p=0;p<b.length-1;p++){const e=b[p];if(e.req||e.end)continue;const seen=new Set();
+    for(let q=p+1;q<b.length;q++){const x=b[q];if(x.t-e.t>120||x.s===e.s)break;if(destSet.has(x.s)&&!seen.has(x.s)){seen.add(x.s);((into[x.s]||={})[e.s]||=[]).push({id,dep:e.t,arr:x.t,req:x.req})}}}
+  for(const c in into)for(const k in into[c])into[c][k].sort((a,b)=>a.dep-b.dep);
+  const add=(o,wo,legs,c)=>{const last=legs[legs.length-1],arrive=last.arr+c.w.min,walk=wo+c.w.min;
+    opts.push({o,c,legs,wo,wd:c.w.min,arrive,walk,dep:legs[0].dep,score:arrive+Math.max(0,walk-20)*0.5+(legs.length-1)*8})};
+  for(const o of oc){const wo=me?o.w.min:0,after=start<0?-1:start+wo;
+    for(const id of sv.ids)for(const b of R[id].blocks)for(let p=0;p<b.length-1;p++){const e=b[p];if(e.s!==o.code||e.req||e.end||e.t<after)continue;const seen=new Set();
+      for(let q=p+1;q<b.length;q++){const x=b[q];if(x.t-e.t>120||oCodes.has(x.s))break;if(seen.has(x.s))continue;seen.add(x.s);
+        const l1={id,dep:e.t,arr:x.t,req:x.req,from:o.code,to:x.s};
+        if(destSet.has(x.s))add(o,wo,[l1],dBy[x.s]);
+        else if(!x.req)for(const c of dests){const L=into[c.code]&&into[c.code][x.s];if(!L)continue;
+          const l2=L.find(y=>y.dep>=x.t+3&&y.dep<=x.t+60&&y.id!==id);if(l2)add(o,wo,[l1,{...l2,from:x.s,to:c.code}],c)}}}}
+  opts.sort((a,b)=>a.score-b.score||a.walk-b.walk||b.dep-a.dep);
+  const out=[],seen=new Set();
+  for(const x of opts){const k=x.legs[0].id+"@"+x.dep+"#"+x.o.code+"#"+x.legs.length;if(seen.has(k))continue;
+    if(out.some(y=>y.dep>=x.dep&&y.arrive<=x.arrive&&y.legs.length<=x.legs.length&&y.walk<=x.walk+10))continue;
+    seen.add(k);out.push(x)}
+  return out;
+}
 async function plan(){
   const P=st.place;
   if(!P){$("pres").innerHTML="";$("pmap").hidden=true;return}
@@ -923,32 +955,44 @@ async function plan(){
   if(me){const oc0=coded.map(s=>({...s,d:hav(me,s)})).sort((a,b)=>a.d-b.d).filter((s,i)=>i<10);const wM=await walkTable(me,oc0);if(my!==planN)return;
     oc0.forEach((s,i)=>s.w=wM[i]);oc=byCode(oc0.sort((a,b)=>a.w.min-b.w.min),3,12)}
   else oc=[{code:st.pfrom,name:S[st.pfrom],lat:og?.lat,lng:og?.lng,d:0,w:{m:0,min:0}}];
-  const opts2=[];
-  for(const o of oc){const wo=me?o.w.min:0;for(const c of dests){if(o.code===c.code)continue;
-    const t=nextTrip(sv,o.code,c.code,start+wo);if(!t)continue;const wd=c.w.min,arrive=t.arr+wd,walk=wo+wd;
-    // Earliest arrival wins; each walking minute past 20 counts as an extra half minute, so a long walk only wins if it really gets you there sooner
-    opts2.push({o,c,t,wo,wd,arrive,walk,score:arrive+Math.max(0,walk-20)*0.5})}}
-  opts2.sort((a,b)=>a.score-b.score||a.walk-b.walk||b.t.dep-a.t.dep);
-  const shown=[],sk=new Set();for(const x of opts2){const k=x.t.id+"|"+x.t.dep;if(sk.has(k))continue;sk.add(k);shown.push(x);if(shown.length>=3)break}
+  const all=planTrips(sv,oc,byCode(near,6,20),start,me);
+  const best=all.slice().sort((a,b)=>a.score-b.score||a.walk-b.walk)[0]||null;
+  const list=all.slice().sort((a,b)=>a.arrive-b.arrive||a.legs.length-b.legs.length||a.walk-b.walk).slice(0,8);
+  const shown=best?[best]:[];
   const n0=near[0],direct=directW&&!(me==null&&og==null)?directW:null;
-  let h=`<div class="pcard"><h3>${esc(P.name)}</h3>${P.sub?`<div class="via">${esc(P.sub)}</div>`:""}<p>Closest stop: <b>${esc(n0.name)}</b>, ${n0.w.est?"about ":""}<span data-wk="${n0.addr}" data-f="card">${walkTxt(n0.w,"card")}</span>.</p></div>`;
-  const walkWins=direct&&(direct.min<=20||(shown[0]&&direct.min<=shown[0].arrive-(isToday?now:shown[0].t.dep)));
-  if(walkWins)h+=`<div class="opt${shown.length?"":" best"}"><div class="ot">Walk instead</div>It's ${direct.est?"about ":""}<span data-wo="1" data-f="card">${walkTxt(direct,"card")}</span> from ${esc(origin.name)}.</div>`;
+  // Say so when the closest stop has no buses this day (or none left today)
+  let nob="";
+  if(n0.code&&sv.ids.length){let any=false,later=false;
+    for(const id of sv.ids)for(const bl of R[id].blocks)for(const e of bl){if(e.s!==n0.code||e.end)continue;any=true;if(e.t>=start)later=true}
+    const wd=nice(day).split(",")[0];
+    if(!any)nob=`${esc(n0.name)} has no buses ${isToday?"today":"on "+wd}.`;else if(isToday&&!later)nob=`${esc(n0.name)} has no more buses today.`}
+  let h=`<div class="pcard"><h3>${esc(P.name)}</h3>${P.sub?`<div class="via">${esc(P.sub)}</div>`:""}<p>Closest stop: <b>${esc(n0.name)}</b>, ${n0.w.est?"about ":""}<span data-wk="${n0.addr}" data-f="card">${walkTxt(n0.w,"card")}</span>.</p>${nob?`<p class="nob">${nob}</p>`:""}</div>`;
+  const walkWins=direct&&(direct.min<=20||(best&&direct.min<=best.arrive-(isToday?now:best.dep)));
+  if(walkWins)h+=`<div class="opt${best?"":" best"}"><div class="ot">Walk instead</div>It's ${direct.est?"about ":""}<span data-wo="1" data-f="card">${walkTxt(direct,"card")}</span> from ${esc(origin.name)}.</div>`;
   if(!sv.ids.length)h+=`<div class="empty">No buses run on this day.</div>`;
   else if(n0.w.m>4000)h+=`<div class="empty">This place is ${walkTxt(n0.w,"card")} from the nearest bus stop, so the bus may not be the best way there.</div>`;
-  else if(!shown.length){
-    const sameStop=oc.some(o=>dests.some(c=>c.code===o.code));
-    h+=`<div class="empty">${sameStop?`${esc(oc[0].name)} is already the closest stop, so you can walk from there.`:`No single bus goes from ${esc(me?"the stops near you":S[st.pfrom])} to the stops near this place ${isToday?"for the rest of today":"on this day"}. Google Maps may show trips with a change of bus.`}</div>`;
+  else if(!best){
+    const sameStop=oc.some(o=>near.slice(0,2).some(c=>c.code===o.code));
+    h+=`<div class="empty">${sameStop?`${esc(oc[0].name)} is already the closest stop, so you can walk from there.`:`No bus, even with one change, goes from ${esc(me?"the stops near you":S[st.pfrom])} to the stops near this place ${isToday?"for the rest of today":"on this day"}. Google Maps may show other ways.`}</div>`;
   }else{
     if(!isToday)h+=`<p class="hint" style="margin:0 0 8px">Showing the first buses on ${esc(nice(day))}. Pick today to see the next ones from now.</p>`;
-    h+=shown.map((x,i)=>{const {o,c,t}=x,wait=t.dep-now;
-      return `<div class="opt${i===0?" best":""}"><div class="ot">${i===0?"Best bus option":"Another option"}</div><ol class="steps">`+
-      (me?`<li>Walk to <b>${esc(o.name)}</b>: <span data-ws="${o.addr}">${walkTxt(o.w)}</span></li>`:"")+
-      `<li>${chip(t.id)}Leave <b>${esc(o.name)}</b> at <b>${fmtPlain(t.dep)}</b>${isToday?(wait<=0?" (now)":` (in ${wait<60?wait+" min":Math.floor(wait/60)+"h "+wait%60+"m"})`):""}</li>`+
-      `<li>Get off at <b>${esc(c.name)}</b>${t.req?" (tell the driver, drop-off is on request)":` at ${fmtPlain(t.arr)}`}</li>`+
-      `<li>Walk to ${esc(P.name)}: <span data-wk="${c.addr}">${walkTxt(c.w)}</span></li></ol>`+
-      `<p class="hint" style="margin-top:6px">You get there around <b data-arr="${i}">${fmtPlain(x.arrive)}</b>.</p>`+
-      `<button type="button" class="ab2" data-ab="${o.code}|${c.code}">See every bus on this trip in A to B</button></div>`}).join("");
+    const x=best,wait=x.dep-now,l1=x.legs[0],l2=x.legs[1];
+    h+=`<div class="opt best"><div class="ot">Best bus option</div><ol class="steps">`+
+      (me?`<li>Walk to <b>${esc(x.o.name)}</b>: <span data-ws="${x.o.addr}">${walkTxt(x.o.w)}</span></li>`:"")+
+      `<li>${chip(l1.id)}Leave <b>${esc(x.o.name)}</b> at <b>${fmtPlain(l1.dep)}</b>${isToday?(wait<=0?" (now)":` (in ${wait<60?wait+" min":Math.floor(wait/60)+"h "+wait%60+"m"})`):""}</li>`+
+      (l2?`<li>Get off at <b>${esc(S[l1.to])}</b> at ${fmtPlain(l1.arr)} and change buses</li><li>${chip(l2.id)}Leave <b>${esc(S[l2.from])}</b> at <b>${fmtPlain(l2.dep)}</b> (${l2.dep-l1.arr} min wait)</li>`:"")+
+      `<li>Get off at <b>${esc(x.c.name)}</b>${x.legs[x.legs.length-1].req?" (tell the driver, drop-off is on request)":` at ${fmtPlain(x.legs[x.legs.length-1].arr)}`}</li>`+
+      `<li>Walk to ${esc(P.name)}: <span data-wk="${x.c.addr}">${walkTxt(x.c.w)}</span></li></ol>`+
+      `<p class="hint" style="margin-top:6px">You get there around <b>${fmtPlain(x.arrive)}</b>.</p>`+
+      (l2?"":`<button type="button" class="ab2" data-ab="${x.o.code}|${x.c.code}">See every bus on this trip in A to B</button>`)+`</div>`;
+    if(list.length>1){
+      h+=`<div class="opt tall"><div class="ot">All transit options</div><ul class="tlist">`+list.map(y=>{const m1=y.legs[0],m2=y.legs[1],last=y.legs[y.legs.length-1],dur=y.arrive-(y.dep-y.wo);
+        return `<li${y===best?' class="on"':""}><div class="tl1"><span><b>${fmtPlain(y.dep-y.wo)}</b> to <b>${fmtPlain(y.arrive)}</b></span><span class="dur">${dur<60?dur+" min":Math.floor(dur/60)+"h "+dur%60+"m"}${y===best?" · best":""}</span></div><div class="tl2">`+
+          (me?`Walk ${y.wo} min to ${esc(y.o.name)}, then `:"")+
+          `${chip(m1.id)} at ${fmtPlain(m1.dep)}`+(m2?` to ${esc(S[m1.to])}, change to ${chip(m2.id)} at ${fmtPlain(m2.dep)}`:"")+
+          ` to ${esc(y.c.name)}${last.req?" (on request)":""}, then walk ${y.wd} min</div></li>`}).join("")+
+        `</ul><p class="hint" style="margin-top:6px">Sorted by when you get there. Includes city buses and trips with one change of bus at a shared stop. Times are from the printed timetables and The Bus's schedule, not live.</p></div>`;
+    }
   }
   h+=gLinks(origin,P);
   $("pres").innerHTML=h;
@@ -959,7 +1003,7 @@ async function plan(){
     if(!pmap){pmap=L.map("pmap");L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap contributors"}).addTo(pmap)}
     pmap.invalidateSize();
     if(player)player.remove();player=L.featureGroup().addTo(pmap);
-    const best=shown[0],focusC=best?best.c:n0;
+    const focusC=best?best.c:n0;
     L.marker([P.lat,P.lng],{icon:L.divIcon({className:"",html:'<div class="ppin"></div>',iconSize:[22,22],iconAnchor:[11,24]}),zIndexOffset:1000}).bindPopup(`<b>${esc(P.name)}</b>`).addTo(player);
     for(const s of near.slice(0,6)){const on=s.addr===focusC.addr;L.circleMarker([s.lat,s.lng],{radius:on?8:6,color:"#002856",weight:2,fillColor:on?"#f2b705":"#fff",fillOpacity:1}).bindPopup(`<b>${esc(s.name)}</b><div>${s.w.est?"About ":""}${walkTxt(s.w,"walk")} to ${esc(P.name)}</div>`).addTo(player)}
     if(me)L.marker([me.lat,me.lng],{icon:L.divIcon({className:"",html:'<div class="mepin"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).bindPopup("You are here").addTo(player);
