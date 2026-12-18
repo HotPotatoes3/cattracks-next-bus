@@ -1,10 +1,10 @@
-// Builds the public data files in data/ from index.html (timetables) and the
+// Builds the public data files in data/ from app.js (timetables) and the
 // CatTracks live tracker's map feed (stop locations and route lines).
 // Run: node tools/build-data.mjs   (no packages needed, Node 18+)
 import {readFileSync, writeFileSync, mkdirSync, existsSync} from "node:fs";
 
-const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const cut = (from, to) => { const a = html.indexOf(from), b = html.indexOf(to, a); if (a < 0 || b < 0) throw new Error("index.html changed: " + from); return html.slice(a, b); };
+const html = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const cut = (from, to) => { const a = html.indexOf(from), b = html.indexOf(to, a); if (a < 0 || b < 0) throw new Error("app.js changed: " + from); return html.slice(a, b); };
 const src = [
   cut("const S={", "\nconst $="),
   cut("const dow=", "\nconst nice="),

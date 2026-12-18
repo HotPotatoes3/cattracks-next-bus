@@ -8,7 +8,7 @@ A phone-friendly UC Merced CatTracks bus page: next departures from any stop, tr
 - Place search: Overture Maps Foundation places data, then Photon and Nominatim (OpenStreetMap).
 - Map tiles: OpenStreetMap contributors.
 
-It's a single static `index.html`, so it runs on GitHub Pages with no build step.
+It's a static page (`index.html` with its script in `app.js`), so it runs on GitHub Pages with no build step.
 
 ## Embedding and data files
 
@@ -44,6 +44,6 @@ Served from GitHub Pages at fixed URLs, with no key needed:
 - `https://hotpotatoes3.github.io/cattracks-next-bus/data/thebus.json`: Merced County Transit (The Bus) timetables from its public GTFS feed, timed stops only. Has `routes`, `services` (days of the week and date ranges), `stops` (code to `[name, lat, lng]`; 3-letter codes are shared with CatTracks) and `trips`, each `[route_id, service_id, direction_id, headsign, block_id, [[stop code, minutes after midnight], ...]]`. The page shows Route UC and M1 to M7; the file has every route in the feed.
 - `https://hotpotatoes3.github.io/cattracks-next-bus/data/thebus-stops.geojson` and `thebus-routes.geojson`: The Bus stop Points and simplified route lines.
 
-In the GeoJSON files, coordinates are longitude, latitude (WGS84). The files are rebuilt by `tools/build-data.mjs`, `tools/build-thebus.py` and `tools/build-places.py` when those or `index.html` change, and once a week.
+In the GeoJSON files, coordinates are longitude, latitude (WGS84). The files are rebuilt by `tools/build-data.mjs`, `tools/build-thebus.py` and `tools/build-places.py` when those or `app.js` change, and once a week.
 
 Live bus positions come from the CatTracks live tracker's map feed (cattracks.transloc.com), which is unofficial and may change or stop without notice. Stop locations and route lines in the GeoJSON come from that same feed.
