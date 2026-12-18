@@ -148,7 +148,7 @@ for(const id in R){
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const hexc=(c,f)=>{c=String(c||"").trim();if(/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(c))c="#"+c;return /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(c)?c:f};
-const fmt=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60),mm=String(m%60).padStart(2,"0");return `${h%12||12}:${mm}<small>${h<12?"AM":"PM"}</small>`};
+const fmt=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60),mm=String(m%60).padStart(2,"0");return `${h%12||12}:${mm} <small>${h<12?"AM":"PM"}</small>`};
 const fmtPlain=m=>{const h=Math.floor(m/60)%24;return `${h%12||12}:${String(m%60).padStart(2,"0")} ${h<12?"AM":"PM"}`};
 const fg=c=>{const m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c||"");if(!m)return "#fff";let h=m[1];if(h.length===3)h=[...h].map(x=>x+x).join("");const v=[0,2,4].map(i=>{const x=parseInt(h.slice(i,i+2),16)/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}),l=.2126*v[0]+.7152*v[1]+.0722*v[2];return l>.36?"#111317":"#fff"};
 const chip=id=>`<span class="chip" style="background:${R[id].color};--fg:${fg(R[id].color)}">${esc(R[id].name)}</span>`;

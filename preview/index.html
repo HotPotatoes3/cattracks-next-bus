@@ -58,8 +58,8 @@ header .wrap{padding:14px 16px 12px}
 h1{font:700 18px/1.1 var(--font);letter-spacing:-.01em;margin:0}
 h1 span{color:var(--mute);font-weight:600}
 .clock{font:600 15px/1 var(--font);color:var(--ink-2);white-space:nowrap}
-.svc{margin:10px 0 0;font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:baseline}
-.svc::before{content:"";flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--ok);transform:translateY(-1px)}
+.svc{margin:10px 0 0;font-size:13px;line-height:1.45;color:var(--mute)}
+.svc::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:8px;vertical-align:1px}
 .svc b{color:var(--ink-2);font-weight:600}
 
 /* ---------- Tabs: bottom bar on phones, underline tabs on wide screens ---------- */
@@ -120,7 +120,7 @@ main.wrap:has(#p-live:not([hidden])) .datebox{display:none}
 .list{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .list:empty{display:none}
 .list>*+*{border-top:1px solid var(--line)}
-.dep{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;background:var(--surface)}
+.dep{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;background:var(--surface)}
 .dep.gone{opacity:.5}
 .dep.tap{cursor:pointer;width:100%;text-align:left;border:0;border-radius:0;font:inherit}
 .dep.tap+.dep.tap{border-top:1px solid var(--line)}
