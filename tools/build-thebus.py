@@ -5,7 +5,7 @@ from collections import defaultdict
 
 FEED = "https://thebuslive.com/gtfs"
 OUT, OUT_STOPS, OUT_ROUTES = "data/thebus.json", "data/thebus-stops.geojson", "data/thebus-routes.geojson"
-MERGE_M = 60  # a city stop this close to a CatTracks stop uses the CatTracks stop's code
+MERGE_M = 100  # a city stop this close to a CatTracks stop uses the CatTracks stop's code
 
 
 def hav(a, b):
