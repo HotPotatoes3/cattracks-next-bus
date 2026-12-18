@@ -148,9 +148,10 @@ for(const id in R){
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const hexc=(c,f)=>{c=String(c||"").trim();if(/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(c))c="#"+c;return /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(c)?c:f};
-const fmt=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60),mm=String(m%60).padStart(2,"0");return `${h%12||12}:${mm}<small>${h<12?"am":"pm"}</small>`};
-const fmtPlain=m=>{const h=Math.floor(m/60)%24;return `${h%12||12}:${String(m%60).padStart(2,"0")} ${h<12?"am":"pm"}`};
-const chip=id=>`<span class="chip" style="background:${R[id].color}">${esc(R[id].name)}</span>`;
+const fmt=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60),mm=String(m%60).padStart(2,"0");return `${h%12||12}:${mm} <small>${h<12?"AM":"PM"}</small>`};
+const fmtPlain=m=>{const h=Math.floor(m/60)%24;return `${h%12||12}:${String(m%60).padStart(2,"0")} ${h<12?"AM":"PM"}`};
+const fg=c=>{const m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c||"");if(!m)return "#fff";let h=m[1];if(h.length===3)h=[...h].map(x=>x+x).join("");const v=[0,2,4].map(i=>{const x=parseInt(h.slice(i,i+2),16)/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}),l=.2126*v[0]+.7152*v[1]+.0722*v[2];return l>.36?"#111317":"#fff"};
+const chip=id=>`<span class="chip" style="background:${R[id].color};--fg:${fg(R[id].color)}">${esc(R[id].name)}</span>`;
 
 function laNow(){
   const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
@@ -225,7 +226,7 @@ function cd(t,now,isToday){
   if(!isToday)return "";
   const d=t-now;
   if(d<0)return `<div class="cd">${-d} min<small>ago</small></div>`;
-  if(d===0)return `<div class="cd soon">now</div>`;
+  if(d===0)return `<div class="cd soon">Now</div>`;
   if(d<60)return `<div class="cd ${d<=10?"soon":""}">${d} min<small>away</small></div>`;
   return `<div class="cd">${Math.floor(d/60)}h ${d%60}m<small>away</small></div>`;
 }
@@ -452,13 +453,13 @@ async function loadRoutes(){
   }
   routesDrawn=true;
   if(group.getLayers().length)map.fitBounds(group.getBounds(),{padding:[10,10]});
-  $("liveChips").innerHTML=Object.values(lroutes).map(o=>`<button type="button" data-r="${esc(o.id)}" aria-pressed="${!hiddenR.has(o.id)}"><span class="chip" style="background:${o.color}">${esc(o.short)}</span>${esc(o.name)}</button>`).join("");
+  $("liveChips").innerHTML=Object.values(lroutes).map(o=>`<button type="button" data-r="${esc(o.id)}" aria-pressed="${!hiddenR.has(o.id)}"><span class="chip" style="background:${o.color};--fg:${fg(o.color)}">${esc(o.short)}</span>${esc(o.name)}</button>`).join("");
 }
 function stopPopup(addr,name){
   const age=(Date.now()-arrAt)/1000,rows=[];
   for(const a of arrivals){const inf=rsInfo[a.RouteStopID];if(!inf||inf.addr!==addr)continue;for(const v of a.VehicleEstimates||[])if(v.OnRoute!==false)rows.push({r:lroutes[a.RouteID],sec:Math.max(0,v.SecondsToStop-age)})}
   rows.sort((a,b)=>a.sec-b.sec);
-  const list=rows.filter(x=>x.r&&!hiddenR.has(x.r.id)).slice(0,5).map(x=>`<div><span class="chip" style="background:${x.r.color}">${esc(x.r.short)}</span>${eta(x.sec)}</div>`).join("");
+  const list=rows.filter(x=>x.r&&!hiddenR.has(x.r.id)).slice(0,5).map(x=>`<div><span class="chip" style="background:${x.r.color};--fg:${fg(x.r.color)}">${esc(x.r.short)}</span>${eta(x.sec)}</div>`).join("");
   return `<b>${esc(name)}</b>${list||"<div>No live estimates right now.</div>"}`;
 }
 function nextFor(vid){
@@ -495,13 +496,13 @@ function drawLive(){
   $("buses").innerHTML=vis.length?vis.slice().sort((a,b)=>(lroutes[a.RouteID]?.name||"").localeCompare(lroutes[b.RouteID]?.name||"")).map(v=>{
     const r=lroutes[v.RouteID]||{color:"#555",short:"?",name:"Unknown route"},n=nextFor(v.VehicleID)[0];
     const where=!v.IsOnRoute?"Off route":n?`Next: ${esc(n.name)}, ${eta(n.sec)}`:"No estimate yet";
-    return `<button type="button" class="busrow${v.VehicleID===followId?" on":""}" data-v="${esc(v.VehicleID)}"><div>${chip_r(r)}<b>${esc(v.Name)}</b><div class="via">${where}</div></div><div class="cd">${(+v.GroundSpeed||0)>1?"moving":"stopped"}<small>${(v.Seconds|0)}s ago</small></div></button>`}).join(""):`<div class="empty">No buses are out right now.</div>`;
+    return `<button type="button" class="busrow${v.VehicleID===followId?" on":""}" data-v="${esc(v.VehicleID)}"><div>${chip_r(r)}<b>${esc(v.Name)}</b><div class="via">${where}</div></div><div class="cd">${(+v.GroundSpeed||0)>1?"Moving":"Stopped"}<small>${(v.Seconds|0)}s ago</small></div></button>`}).join(""):`<div class="empty">No buses are out right now.</div>`;
   if(f){
     const r=lroutes[f.RouteID]||{name:"Unknown route"},n=nextFor(f.VehicleID);
     $("follow").innerHTML=`<div class="fol"><h3>Following ${esc(f.Name)} · ${esc(r.name)}</h3>${n.length?`<ol>${n.map(x=>`<li>${esc(x.name)}: ${eta(x.sec)}</li>`).join("")}</ol>`:"<p>No stop estimates for this bus yet.</p>"}<button type="button" id="unfollow">Stop following</button></div>`;
   }else $("follow").innerHTML="";
 }
-const chip_r=r=>`<span class="chip" style="background:${r.color}">${esc(r.short)}</span>`;
+const chip_r=r=>`<span class="chip" style="background:${r.color};--fg:${fg(r.color)}">${esc(r.short)}</span>`;
 function follow(id){followId=id;drawLive();const f=vehicles.find(v=>v.VehicleID===id);if(f)map.setView([f.Latitude,f.Longitude],Math.max(map.getZoom(),15));$("map").scrollIntoView({behavior:"smooth",block:"start"})}
 $("buses").addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(b)follow(+b.dataset.v)});
 $("follow").addEventListener("click",e=>{if(e.target.id==="unfollow"){followId=null;drawLive()}});
@@ -551,6 +552,39 @@ async function localStops(q){
   for(const s of g){if(!s.code||seen.has(s.code))continue;const n=S[s.code].toLowerCase();if(words.every(w=>n.includes(w))){seen.add(s.code);out.push({name:S[s.code],sub:s.city?"City bus stop (The Bus)":"CatTracks bus stop",lat:s.lat,lng:s.lng})}if(out.length>=3)break}
   return out;
 }
+// Google place search (optional). The key lives in places-key.js. With no key, or if Google
+// stops answering (bad key, daily limit), search falls back to Photon and Nominatim.
+const GKEY=String(window.GMAPS_KEY||"").trim();let gLib=null,gTok=null,gDead=!GKEY;
+const MERCED_BOX={west:-120.75,south:37.15,east:-120.25,north:37.5};
+function loadGoogle(){
+  if(gDead)return Promise.reject(new Error("off"));
+  if(!gLib)gLib=new Promise((res,rej)=>{
+    window.gm_authFailure=()=>{gDead=true;gLib=null};
+    window.__gmReady=()=>google.maps.importLibrary("places").then(res,rej);
+    const sc=document.createElement("script");
+    sc.src=`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GKEY)}&v=weekly&loading=async&callback=__gmReady`;
+    sc.async=true;sc.onerror=()=>rej(new Error("load"));document.head.appendChild(sc);
+    setTimeout(()=>rej(new Error("timeout")),8000);
+  }).catch(e=>{gDead=true;gLib=null;throw e});
+  return gLib;
+}
+async function searchGoogle(q){
+  const lib=await loadGoogle();
+  if(!gTok)gTok=new lib.AutocompleteSessionToken();
+  const {suggestions}=await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({input:q,sessionToken:gTok,locationRestriction:MERCED_BOX,includedRegionCodes:["us"],language:"en"});
+  if(gDead)throw new Error("auth");
+  return (suggestions||[]).filter(x=>x.placePrediction).map(x=>{const pp=x.placePrediction,main=pp.mainText?pp.mainText.text:pp.text.text;
+    return {name:main,sub:String(pp.secondaryText?pp.secondaryText.text:"").replace(/, (USA|United States)$/,""),gp:pp}});
+}
+// Google suggestions have no location until one is picked, which is fetched once per search session
+async function gLocate(p){
+  const place=p.gp.toPlace();await place.fetchFields({fields:["location","formattedAddress"]});gTok=null;
+  if(!place.location)throw new Error("no location");
+  return {name:p.name,sub:place.formattedAddress?String(place.formattedAddress).replace(/, (USA|United States)$/,""):p.sub,lat:place.location.lat(),lng:place.location.lng()};
+}
+const sameSpot=(l,r)=>{const a=norm(l.name),b=norm(r.name);if(!(a===b||a.includes(b)||b.includes(a)))return false;
+  if(r.lat!=null)return hav(l,r)<150;
+  const num=String(l.addr||"").match(/^\d+/);return !l.addr||!num||String(r.sub).startsWith(num[0])};
 let placeList=null,placeLoad=null;
 const norm=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/&/g," and ").replace(/['\u2019.]/g,"").replace(/[^a-z0-9]+/g," ").trim();
 function loadPlaces(){
@@ -572,7 +606,7 @@ async function localPlaces(q){
   hits.sort((a,b)=>b[0]-a[0]);
   const out=[];for(const [,p] of hits){if(out.some(o=>o.name===p.name&&hav(o,p)<150))continue;
     const sub=[p.cat?p.cat[0].toUpperCase()+p.cat.slice(1):"",p.addr].filter(Boolean).join(" \u00b7 ");
-    out.push({name:p.name,sub:sub||"Merced",lat:p.lat,lng:p.lng});if(out.length>=5)break}
+    out.push({name:p.name,sub:sub||"Merced",lat:p.lat,lng:p.lng,addr:p.addr||""});if(out.length>=5)break}
   return out;
 }
 // When several places share a name (like four Taco Bells), put the one that's easiest to reach by bus first
@@ -598,15 +632,17 @@ async function rankSame(hits){
 }
 function showSug(msg){const b=$("psug");
   if(!sugs.length&&!msg){b.hidden=true;b.innerHTML="";return}
-  b.hidden=false;b.innerHTML=sugs.map((p,i)=>`<button type="button" role="option" data-i="${i}"${p.tag?' class="top"':""}>${esc(p.name)}${p.tag?` <em>${esc(p.tag)}</em>`:""}${p.sub?`<span>${esc(p.sub)}</span>`:""}${p.near?`<span class="nr">${esc(p.near)}</span>`:""}</button>`).join("")+(msg?`<p>${esc(msg)}</p>`:"")}
+  b.hidden=false;const fromG=sugs.some(p=>p.gp);b.innerHTML=sugs.map((p,i)=>`<button type="button" role="option" data-i="${i}"${p.tag?' class="top"':""}>${esc(p.name)}${p.tag?` <em>${esc(p.tag)}</em>`:""}${p.sub?`<span>${esc(p.sub)}</span>`:""}${p.near?`<span class="nr">${esc(p.near)}</span>`:""}</button>`).join("")+(msg?`<p>${esc(msg)}</p>`:"")+(fromG?`<span class="gattr">Google Maps</span>`:"")}
 async function runSearch(q,pickFirst){
   const [stopHits,placeHits0]=await Promise.all([localStops(q),localPlaces(q)]);
   const placeHits=await rankSame(placeHits0);
   const local=[...stopHits.slice(0,placeHits.length?2:3),...placeHits];let remote=[],failed=false;
-  try{remote=await searchPlaces(q)}catch(err){if(err.name==="AbortError")return;failed=true}
-  if(failed&&pickFirst){try{remote=await searchNomi(q);failed=false}catch(e){}}
+  let viaG=false;
+  if(!gDead){try{remote=await searchGoogle(q);viaG=true}catch(err){gDead=true}}
+  if(!viaG){try{remote=await searchPlaces(q)}catch(err){if(err.name==="AbortError")return;failed=true}
+    if(failed&&pickFirst){try{remote=await searchNomi(q);failed=false}catch(e){}}}
   if($("pq").value.trim()!==q)return;
-  remote=remote.filter(r=>!local.some(l=>hav(l,r)<150&&(norm(l.name)===norm(r.name)||norm(r.name).includes(norm(l.name))||norm(l.name).includes(norm(r.name)))));
+  remote=remote.filter(r=>!local.some(l=>sameSpot(l,r)));
   if(local.length&&failed)failed=false;
   sugs=[...local,...remote].slice(0,8);
   if(pickFirst&&sugs[0]){pick(sugs[0]);return}
@@ -617,8 +653,12 @@ $("pq").addEventListener("input",e=>{clearTimeout(sugT);const q=e.target.value.t
 $("pq").addEventListener("keydown",e=>{if(e.key==="Escape"){sugs=[];showSug();return}if(e.key!=="Enter")return;e.preventDefault();clearTimeout(sugT);const q=e.target.value.trim();if(q.length>=2)runSearch(q,true)});
 $("psug").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)pick(sugs[+b.dataset.i])});
 document.addEventListener("click",e=>{if(!e.target.closest(".srch")){sugs=[];showSug()}});
-function pick(p){st.place=p;$("pq").value=p.name;sugs=[];showSug();$("pq").blur();save();plan()}
+async function pick(p){$("pq").value=p.name;sugs=[];showSug();$("pq").blur();
+  if(p.gp){$("pmap").hidden=true;$("pres").innerHTML=`<div class="livebox"><span class="dot"></span>Looking up ${esc(p.name)}…</div>`;
+    try{p=await gLocate(p)}catch(e){gTok=null;$("pres").innerHTML=`<div class="empty">Couldn't look up that place right now. Try again, or search for its street address.</div>`;return}}
+  st.place={name:p.name,sub:p.sub,lat:p.lat,lng:p.lng};save();plan()}
 $("pfrom").addEventListener("change",e=>{st.pfrom=e.target.value;save();plan()});
+if(!gDead&&$("placesNote"))$("placesNote").textContent="Place search looks first in a list of Merced restaurants, shops and other places from the Overture Maps Foundation places data, then in Google Maps, and in Photon or OpenStreetMap's Nominatim search if Google isn't available. What you type in the search box is sent to those services. Walking routes come from the OpenStreetMap routing service run by FOSSGIS. If you choose My current location, your location is sent only to that routing service.";
 function myLoc(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error("none"));navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),rej,{enableHighAccuracy:true,timeout:12000,maximumAge:60000})})}
 function nextTrip(sv,from,to,after){
   let best=null;
