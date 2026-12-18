@@ -227,7 +227,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
   </details>
   <p>Timetables copied from UC Merced TAPS route pages on Dec 17, 2026 (Bobcat Express, C-1, C-2, E-1, E-2, FastCat, FastCat 2, G Line, Yosemite Express). Break days follow the TAPS Fall Finals and Winter Break 2026-2027 calendar. Times are not live.</p>
   <p>Live bus positions and arrival estimates come from the CatTracks live tracker's public map feed, the same data its map uses. It isn't an official API, so it could change without notice.</p>
-  <p>Place search uses Photon by komoot with OpenStreetMap data, and walking routes come from the OpenStreetMap routing service run by FOSSGIS. If you choose My current location, your location is sent only to that routing service.</p>
+  <p>Place search uses Photon by komoot, or OpenStreetMap's Nominatim search when Photon is busy, both with OpenStreetMap data, and walking routes come from the OpenStreetMap routing service run by FOSSGIS. If you choose My current location, your location is sent only to that routing service.</p>
   <p>Not included yet: Route UC and the Merced city M routes, and the Resident Special that runs on some break days.</p>
   <p>A student-made page. It is not affiliated with or endorsed by UC Merced or TAPS.</p>
   <p><a href="https://taps.ucmerced.edu/transportation/cattracks-and-route-uc/routes">TAPS routes and break calendar</a> · <a href="https://ucm-taps.github.io/cattracks_schedules/">All schedules</a> · <a href="https://cattracks.ridesystems.net/routes">Live tracker</a></p>
@@ -731,16 +731,31 @@ async function searchPlaces(q){
   if(!r.ok)throw new Error(r.status);const d=await r.json();
   const out=[],k=new Set();for(const f of d.features||[]){const p=plabel(f),key=p.name+"|"+p.sub;if(!k.has(key)){k.add(key);out.push(p)}}return out;
 }
-function showSug(msg){const b=$("psug");
-  if(msg){b.hidden=false;b.innerHTML=`<p>${esc(msg)}</p>`;return}
-  if(!sugs.length){b.hidden=true;b.innerHTML="";return}
-  b.hidden=false;b.innerHTML=sugs.map((p,i)=>`<button type="button" role="option" data-i="${i}">${esc(p.name)}${p.sub?`<span>${esc(p.sub)}</span>`:""}</button>`).join("")}
-async function runSearch(q,pickFirst){
-  try{sugs=await searchPlaces(q);
-    if(pickFirst&&sugs[0]){pick(sugs[0]);return}
-    showSug(sugs.length?null:"No matches around Merced. Try a street address or another name.")}
-  catch(err){if(err.name!=="AbortError"){sugs=[];showSug("Place search isn't responding right now. Try again in a moment.")}}
+async function searchNomi(q){
+  const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&bounded=1&viewbox=-120.75,37.5,-120.25,37.15&q=${encodeURIComponent(q)}`);
+  if(!r.ok)throw new Error(r.status);const d=await r.json();
+  return d.map(x=>{const a=x.address||{},street=[a.house_number,a.road].filter(Boolean).join(" ");return {name:x.name||street||String(x.display_name||"").split(",")[0],sub:[x.name?street:"",a.city||a.town||a.village||a.county,a.state].filter(Boolean).join(", "),lat:+x.lat,lng:+x.lon}});
 }
+async function localStops(q){
+  let g;try{g=await stopsGeo()}catch(e){return []}
+  const words=q.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>1);if(!words.length)return [];
+  const out=[],seen=new Set();
+  for(const s of g){if(!s.code||seen.has(s.code))continue;const n=S[s.code].toLowerCase();if(words.every(w=>n.includes(w))){seen.add(s.code);out.push({name:S[s.code],sub:"CatTracks bus stop",lat:s.lat,lng:s.lng})}if(out.length>=3)break}
+  return out;
+}
+function showSug(msg){const b=$("psug");
+  if(!sugs.length&&!msg){b.hidden=true;b.innerHTML="";return}
+  b.hidden=false;b.innerHTML=sugs.map((p,i)=>`<button type="button" role="option" data-i="${i}">${esc(p.name)}${p.sub?`<span>${esc(p.sub)}</span>`:""}</button>`).join("")+(msg?`<p>${esc(msg)}</p>`:"")}
+async function runSearch(q,pickFirst){
+  const local=await localStops(q);let remote=[],failed=false;
+  try{remote=await searchPlaces(q)}catch(err){if(err.name==="AbortError")return;failed=true}
+  if(failed&&pickFirst){try{remote=await searchNomi(q);failed=false}catch(e){}}
+  if($("pq").value.trim()!==q)return;
+  sugs=[...local,...remote];
+  if(pickFirst&&sugs[0]){pick(sugs[0]);return}
+  showSug(failed?(pickFirst?"Place search isn't responding right now. Try again in a moment.":"Press Enter or Search on your keyboard to look this up."):sugs.length?null:"No matches around Merced. Try a street address or another name.");
+}
+$("pq").addEventListener("focus",()=>{stopsGeo().catch(()=>{})},{once:true});
 $("pq").addEventListener("input",e=>{clearTimeout(sugT);const q=e.target.value.trim();if(q.length<3){sugs=[];showSug();return}sugT=setTimeout(()=>runSearch(q,false),350)});
 $("pq").addEventListener("keydown",e=>{if(e.key==="Escape"){sugs=[];showSug();return}if(e.key!=="Enter")return;e.preventDefault();clearTimeout(sugT);const q=e.target.value.trim();if(q.length>=2)runSearch(q,true)});
 $("psug").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)pick(sugs[+b.dataset.i])});
