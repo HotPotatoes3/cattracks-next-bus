@@ -3,7 +3,7 @@
 A phone-friendly UC Merced CatTracks bus page: next departures from any stop, trips between two stops, a live bus map with arrival estimates, and the full route timetables.
 
 - Timetables: copied from UC Merced TAPS route pages (Fall 2026) and the Fall Finals and Winter Break 2026-2027 service calendar.
-- Merced city buses: Route UC and the M1 to M7 routes come from Merced County Transit's (The Bus) public GTFS schedule feed (thebuslive.com/gtfs), rebuilt weekly. Route UC also follows the TAPS break calendar. Their live positions come from The Bus's GTFS-realtime vehicle feed (thebuslive.com/gtfs-rt/vehiclepositions) through a small Cloudflare Worker at rt.mercednextbus.com, since that feed can't be read from other websites directly. The Worker's code is in `relay/worker.js`. The Bus doesn't publish arrival estimates there, so city buses show position only.
+- Merced city buses: Route UC and the M1 to M7 routes come from Merced County Transit's (The Bus) public GTFS schedule feed (thebuslive.com/gtfs), rebuilt weekly. Route UC also follows the TAPS break calendar. Their live positions and arrival estimates come from The Bus's GTFS-realtime feeds (thebuslive.com/gtfs-rt/vehiclepositions and tripupdates) through a small Cloudflare Worker at rt.mercednextbus.com, since those feeds can't be read from other websites directly. The Worker's code is in `relay/worker.js`.
 - Live data: the CatTracks live tracker's public map feed (cattracks.transloc.com). It isn't an official API and could change without notice.
 - Place search: Overture Maps Foundation places data, then Photon and Nominatim (OpenStreetMap).
 - Map tiles: OpenStreetMap contributors.

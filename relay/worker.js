@@ -1,8 +1,9 @@
-// Relay for Merced The Bus live vehicle positions.
-// The Bus publishes a public GTFS-realtime feed, but it doesn't allow other
-// websites to read it from the browser. This Cloudflare Worker fetches it,
-// turns it into small JSON, and allows only mercednextbus.com to read it.
+// Relay for Merced The Bus live vehicle positions and arrival predictions.
+// The Bus publishes public GTFS-realtime feeds, but they don't allow other
+// websites to read them from the browser. This Cloudflare Worker fetches them,
+// turns them into small JSON, and allows only mercednextbus.com to read it.
 const FEED = "https://thebuslive.com/gtfs-rt/vehiclepositions";
+const TRIPS = "https://thebuslive.com/gtfs-rt/tripupdates";
 const ALLOW = ["https://mercednextbus.com", "https://www.mercednextbus.com", "https://hotpotatoes3.github.io"];
 
 export default {
@@ -14,9 +15,12 @@ export default {
     if (req.method !== "GET") return new Response('{"error":"method not allowed"}', { status: 405, headers: h });
     if (new URL(req.url).pathname !== "/vehicles") return new Response('{"error":"not found"}', { status: 404, headers: h });
     try {
-      const r = await fetch(FEED, { cf: { cacheTtl: 10, cacheEverything: true } });
+      const get = u => fetch(u, { cf: { cacheTtl: 10, cacheEverything: true } });
+      const [r, tr] = await Promise.all([get(FEED), get(TRIPS).catch(() => null)]);
       if (!r.ok) throw new Error(String(r.status));
-      return new Response(JSON.stringify(parse(new Uint8Array(await r.arrayBuffer()))), { headers: h });
+      const out = parse(new Uint8Array(await r.arrayBuffer()));
+      try { if (tr && tr.ok) out.trips = parseTrips(new Uint8Array(await tr.arrayBuffer())); } catch (e) {}
+      return new Response(JSON.stringify(out), { headers: h });
     } catch (e) {
       return new Response('{"error":"feed unavailable"}', { status: 502, headers: h });
     }
@@ -59,10 +63,42 @@ function parse(b) {
       if (g === 2 && u === 2) for (const [h, w, z] of rd(b, y[0], y[1])) { if (h === 1) o.lat = +z.toFixed(6); if (h === 2) o.lon = +z.toFixed(6); if (h === 3) o.bearing = Math.round(z); if (h === 5) o.speed = +z.toFixed(1); }
       if (g === 8 && u === 2) for (const [h, w, z] of rd(b, y[0], y[1])) { if (h === 1 && w === 2) o.vid = str(b, z); if (h === 2 && w === 2) o.label = str(b, z); }
     }
-    // Trip ids look like "M1B-4" or "UCA-6": the route is the part before the variant letter.
-    const m = /^(UC|M[1-7])[A-Z]*-\d+$/.exec(o.trip || "");
-    o.r = m ? m[1] : null;
+    o.r = routeOf(o.trip);
     if (o.lat != null && o.lon != null) vehicles.push(o);
   }
   return { ts, vehicles };
+}
+
+// Trip ids look like "M1B-4" or "UCA-6": the route is the part before the variant letter.
+function routeOf(trip) {
+  const m = /^(UC|M[1-7])[A-Z]*-\d+$/.exec(trip || "");
+  return m ? m[1] : null;
+}
+
+// Trip updates: The Bus's predicted arrival time at each stop still ahead,
+// for Route UC and M1 to M7 only. Each stop is [GTFS stop id, epoch seconds].
+function parseTrips(b) {
+  const now = Date.now() / 1000, trips = [];
+  for (const [f, t, x] of rd(b, 0, b.length)) {
+    if (f !== 2 || t !== 2) continue;
+    for (const [g, u, y] of rd(b, x[0], x[1])) {
+      if (g !== 3 || u !== 2) continue;
+      const o = { s: [] };
+      for (const [h, w, z] of rd(b, y[0], y[1])) {
+        if (h === 1 && w === 2) for (const [i, q, a] of rd(b, z[0], z[1])) { if (i === 1 && q === 2) o.trip = str(b, a); if (i === 2 && q === 2) o.start = str(b, a); if (i === 6 && q === 0) o.dir = a; }
+        if (h === 3 && w === 2) for (const [i, q, a] of rd(b, z[0], z[1])) if (i === 1 && q === 2) o.vid = str(b, a);
+        if (h === 2 && w === 2) {
+          let sid = null, at = 0;
+          for (const [i, q, a] of rd(b, z[0], z[1])) {
+            if (i === 4 && q === 2) sid = str(b, a);
+            if ((i === 2 || i === 3) && q === 2) for (const [j, r, c] of rd(b, a[0], a[1])) if (j === 2 && r === 0 && !at) at = c;
+          }
+          if (sid && at && at > now - 120) o.s.push([sid, at]);
+        }
+      }
+      o.r = routeOf(o.trip);
+      if (o.r && o.s.length) trips.push(o);
+    }
+  }
+  return trips;
 }

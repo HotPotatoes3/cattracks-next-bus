@@ -321,7 +321,7 @@ function detail(id,bi,p,q,isToday,now){
   const items=b.slice(p,end+1).map((e,i)=>{const j=p+i,hi=j===p||j===q,dim=false;return `<li class="${hi?"hi":dim?"dim":""}"><span class="tm">${e.req?"req":fmtPlain(e.t).replace(" ","&nbsp;")}</span><span>${esc(S[e.s])}${j===p?" (you get on)":j===q?" (you get off)":e.end?" (bus waits here)":""}</span></li>`}).join("");
   if(r.city){openInfo={id,stop:b[p].s,t:b[p].t,isToday,city:true};
     const more=end<b.length-1?(q==null?`After that it starts another loop.`:`After ${esc(S[b[q].s])} it keeps going.`):`The bus ends its run here.`;
-    return `<div class="det" style="--rc:${r.color}"><h4>${esc(r.name)} · ${esc(r.days)}</h4><ol>${items}</ol><p class="hint">${more}</p><div class="livebox">This is a Merced city bus (The Bus), not CatTracks. Its live position is on the live map, but The Bus doesn't share arrival estimates, so these times are from its published schedule. Stops between the timed ones aren't listed.</div><button type="button" class="go" data-go="${id}">See it on the live map</button><p class="hint"><a href="${r.url}">Route UC and city routes on TAPS ↗</a></p></div>`}
+    return `<div class="det" style="--rc:${r.color}"><h4>${esc(r.name)} · ${esc(r.days)}</h4><ol>${items}</ol><p class="hint">${more}</p><div class="livebox" id="detLive">${isToday?detLive||`<span class="dot"></span>Checking The Bus's live estimates…`:"Live estimates are only shown for today's buses."}</div><p class="hint">This is a Merced city bus (The Bus), not CatTracks. Stops between the timed ones aren't listed.</p><button type="button" class="go" data-go="${id}">See it on the live map</button><p class="hint"><a href="${r.url}">Route UC and city routes on TAPS ↗</a></p></div>`}
   const stop=b[p].s,mins=b[p].t-now;
   openInfo={id,stop,t:b[p].t,isToday};
   let live;
@@ -358,7 +358,12 @@ async function routeData(){
   }
 }
 async function refreshDet(){
-  if(!openInfo||!openInfo.isToday||openInfo.city||document.hidden||detBusy)return;
+  if(!openInfo||!openInfo.isToday||document.hidden||detBusy)return;
+  if(openInfo.city){
+    if(openInfo.t-laNow().min<-60)return;
+    detBusy=true;const o=openInfo,same=()=>openInfo&&openInfo.id===o.id&&openInfo.stop===o.stop&&openInfo.t===o.t;
+    try{await Promise.all([cityStops(),cityVehicles()]);if(same())detLive=cityLiveText()}catch(e){detLive="Couldn't reach The Bus's live feed right now."}
+    detBusy=false;const el=$("detLive");if(el&&same())el.innerHTML=detLive;return}
   if(openInfo.t-laNow().min<-5)return;
   detBusy=true;
   try{
@@ -377,8 +382,9 @@ function setOpen(k){
   if(st.open){const el=document.querySelector(`[data-k="${CSS.escape(st.open)}"]`);if(el&&el.scrollIntoView)el.scrollIntoView({block:"nearest",behavior:"smooth"})}
 }
 function goLive(id){
-  const {best,onRoute}=openInfo&&openInfo.id===id&&!openInfo.city?matchBus():{best:null,onRoute:[]};
-  const vid=best?best.vid:onRoute.length===1?onRoute[0].VehicleID:null;
+  let vid=null;
+  if(openInfo&&openInfo.id===id&&openInfo.city){const e=cityEst(id,openInfo.stop,openInfo.t);if(e&&e.vid)vid="c"+e.vid}
+  else{const {best,onRoute}=openInfo&&openInfo.id===id?matchBus():{best:null,onRoute:[]};vid=best?best.vid:onRoute.length===1?onRoute[0].VehicleID:null}
   for(const fid of feedIds(id))hiddenR.delete(fid);
   followId=vid;pendingRoute=vid?null:id;
   st.tab="p-live";clearInterval(detTimer);detTimer=null;save();render();syncLive();
@@ -393,7 +399,33 @@ for(const el of [$("deps"),$("trips")])el.addEventListener("click",e=>{
 // ---------- Live map ----------
 const LIVE="https://cattracks.transloc.com/Services/JSONPRelay.svc/",KEY="8882812681";
 const RT="https://rt.mercednextbus.com/vehicles";
-let cityVeh=[],cityAt=0;
+let cityVeh=[],cityAt=0,cityTrips=[],G2C=null;
+// The Bus's stop ids for each timed stop code, from data/thebus-stops.geojson
+async function cityStops(){
+  if(G2C)return;
+  try{const r=await fetch("data/thebus-stops.geojson");if(!r.ok)return;const g=await r.json(),m={};
+    for(const f of g.features||[]){const p=f.properties||{};if(p.code&&p.gtfsStopId)m[String(p.gtfsStopId)]=p.code}
+    G2C=m}catch(e){}
+}
+const cityCode=sid=>(G2C&&G2C[sid])||(S["B"+sid]?"B"+sid:null);
+// The Bus's own predicted arrival for a scheduled city trip at a stop: the prediction
+// on that route and stop closest to the scheduled time (t, minutes after midnight)
+function cityEst(id,stop,t){
+  const r=R[id],short=(CITY.rt[r.rid]||{}).title,rs=short==="Route UC"?"UC":short,now=Date.now()/1000,{min}=laNow();
+  let best=null;
+  for(const tr of cityTrips){if(tr.r!==rs)continue;
+    for(const [sid,at] of tr.s||[]){if(cityCode(sid)!==stop||at<now-60)continue;
+      const pm=min+(at-now)/60,late=pm-t;if(late<-10||late>45)continue;
+      if(!best||Math.abs(late)<Math.abs(best.late))best={sec:Math.max(0,at-now),late,pm,vid:tr.vid}}}
+  return best;
+}
+function cityLiveText(){
+  const {id,stop,t}=openInfo,r=R[id],e=cityEst(id,stop,t),{min}=laNow(),nm=esc(S[stop].replace(/\.$/,""));
+  if(e){const l=Math.round(e.late),how=l>=1?`${l} min late`:l<=-1?`${-l} min early`:"on time";
+    return e.sec<60?`<span class="dot"></span>Live estimate from The Bus: this ${esc(r.name)} bus is <b>arriving</b> at ${nm} now (${how}).`:`<span class="dot"></span>Live estimate from The Bus: this ${esc(r.name)} bus reaches ${nm} in <b>${eta(e.sec)}</b>, at ${fmtPlain(Math.round(e.pm))} (${how}).`}
+  if(t-min<-5)return `This bus is past its scheduled time at ${nm} and The Bus has no estimate for it, so it has most likely left.`;
+  return `The Bus has no live estimate for this trip yet, so the times above are its published schedule.`;
+}
 // Merced city buses (Route UC, M1 to M7): The Bus's live feed, passed through our relay
 async function cityVehicles(){
   if(!CITY.ok)return;
@@ -401,11 +433,13 @@ async function cityVehicles(){
     const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),6000);
     const r=await fetch(RT,{cache:"no-store",signal:ctl.signal});clearTimeout(to);if(!r.ok)throw new Error(r.status);
     const d=await r.json(),now=Date.now()/1000;
+    cityTrips=Array.isArray(d.trips)?d.trips:[];
     cityVeh=(d.vehicles||[]).filter(v=>v.r&&lroutes["C:"+v.r]&&isFinite(v.lat)&&isFinite(v.lon)&&now-v.ts<300).map(v=>({VehicleID:"c"+(v.vid||v.id),Name:String(v.label||v.vid||"Bus"),Latitude:v.lat,Longitude:v.lon,Heading:v.bearing||0,GroundSpeed:(v.speed||0)*2.237,Seconds:Math.max(0,Math.round(now-v.ts)),RouteID:"C:"+v.r,IsOnRoute:true,city:true}));
     cityAt=Date.now();
-  }catch(e){if(Date.now()-cityAt>60000)cityVeh=[]}
+  }catch(e){if(Date.now()-cityAt>60000){cityVeh=[];cityTrips=[]}}
 }
 async function cityLines(){
+  cityStops();
   if(!CITY.ok||Object.values(lroutes).some(o=>o.city))return;
   try{
     const r=await fetch("data/thebus-routes.geojson");if(!r.ok)return;const g=await r.json();
@@ -487,6 +521,11 @@ function stopPopup(addr,name){
   return `<b>${esc(name)}</b>${list||"<div>No live estimates right now.</div>"}`;
 }
 function nextFor(vid){
+  if(typeof vid==="string"&&vid[0]==="c"){
+    const now=Date.now()/1000,out=[];
+    for(const tr of cityTrips)if("c"+tr.vid===vid)for(const [sid,at] of tr.s||[]){const c=cityCode(sid);if(c&&S[c]&&at>=now-30)out.push({name:S[c],sec:Math.max(0,at-now)})}
+    out.sort((a,b)=>a.sec-b.sec);const seen=new Set();return out.filter(x=>!seen.has(x.name)&&seen.add(x.name)).slice(0,4);
+  }
   const age=(Date.now()-arrAt)/1000,out=[];
   for(const a of arrivals)for(const v of a.VehicleEstimates||[])if(v.VehicleID===vid&&v.OnRoute!==false&&rsInfo[a.RouteStopID])out.push({name:rsInfo[a.RouteStopID].name,sec:Math.max(0,v.SecondsToStop-age)});
   out.sort((a,b)=>a.sec-b.sec);
@@ -521,11 +560,11 @@ function drawLive(){
   liveMsg(`Updated ${new Date(vehAt).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",second:"2-digit",timeZone:"America/Los_Angeles"})} · ${vis.length} bus${vis.length===1?"":"es"} out`);
   $("buses").innerHTML=vis.length?vis.slice().sort((a,b)=>(lroutes[a.RouteID]?.name||"").localeCompare(lroutes[b.RouteID]?.name||"")).map(v=>{
     const r=lroutes[v.RouteID]||{color:"#555",short:"?",name:"Unknown route"},n=nextFor(v.VehicleID)[0];
-    const where=!v.IsOnRoute?"Off route":n?`Next: ${esc(n.name)}, ${eta(n.sec)}`:v.city?"City bus (The Bus), no stop estimates":"No estimate yet";
+    const where=!v.IsOnRoute?"Off route":n?`Next: ${esc(n.name)}, ${eta(n.sec)}`:"No estimate yet";
     return `<button type="button" class="busrow${v.VehicleID===followId?" on":""}" data-v="${esc(v.VehicleID)}"><div>${chip_r(r)}<b>${esc(v.Name)}</b><div class="via">${where}</div></div><div class="cd">${(+v.GroundSpeed||0)>1?"Moving":"Stopped"}<small>${(v.Seconds|0)}s ago</small></div></button>`}).join(""):`<div class="empty">No buses are out right now.</div>`;
   if(f){
     const r=lroutes[f.RouteID]||{name:"Unknown route"},n=nextFor(f.VehicleID);
-    $("follow").innerHTML=`<div class="fol"><h3>Following ${esc(f.Name)} · ${esc(r.name)}</h3>${n.length?`<ol>${n.map(x=>`<li>${esc(x.name)}: ${eta(x.sec)}</li>`).join("")}</ol>`:f.city?"<p>The Bus doesn't share stop estimates, so this shows where the bus is right now.</p>":"<p>No stop estimates for this bus yet.</p>"}<button type="button" id="unfollow">Stop following</button></div>`;
+    $("follow").innerHTML=`<div class="fol"><h3>Following ${esc(f.Name)} · ${esc(r.name)}</h3>${n.length?`<ol>${n.map(x=>`<li>${esc(x.name)}: ${eta(x.sec)}</li>`).join("")}</ol>${f.city?`<p class="hint">The Bus's own estimates, for its timed stops only.</p>`:""}`:f.city?"<p>The Bus has no stop estimates for this bus right now.</p>":"<p>No stop estimates for this bus yet.</p>"}<button type="button" id="unfollow">Stop following</button></div>`;
   }else $("follow").innerHTML="";
 }
 const chip_r=r=>`<span class="chip" style="background:${r.color};--fg:${fg(r.color)}">${esc(r.short)}</span>`;
