@@ -29,10 +29,12 @@ def simplify(pts, tol=0.00008):
         a, b = stack.pop()
         (y1, x1), (y2, x2) = pts[a], pts[b]
         best, idx = 0, None
+        dx, dy = x2 - x1, y2 - y1
+        seg = math.hypot(dx, dy)
         for i in range(a + 1, b):
             y, x = pts[i]
-            dx, dy = x2 - x1, y2 - y1
-            d = abs(dy * x - dx * y + x2 * y1 - y2 * x1) / (math.hypot(dx, dy) or 1e-12)
+            # A loop starts and ends at the same point, so measure from that point instead
+            d = abs(dy * x - dx * y + x2 * y1 - y2 * x1) / seg if seg > 1e-9 else math.hypot(x - x1, y - y1)
             if d > best:
                 best, idx = d, i
         if idx is not None and best > tol:
