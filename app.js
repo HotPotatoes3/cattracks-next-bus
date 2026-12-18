@@ -147,6 +147,7 @@ for(const id in R){
 
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const hexc=(c,f)=>{c=String(c||"").trim();if(/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(c))c="#"+c;return /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(c)?c:f};
 const fmt=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60),mm=String(m%60).padStart(2,"0");return `${h%12||12}:${mm}<small>${h<12?"am":"pm"}</small>`};
 const fmtPlain=m=>{const h=Math.floor(m/60)%24;return `${h%12||12}:${String(m%60).padStart(2,"0")} ${h<12?"am":"pm"}`};
 const chip=id=>`<span class="chip" style="background:${R[id].color}">${esc(R[id].name)}</span>`;
@@ -350,7 +351,7 @@ async function routeData(){
   const rs=await api("GetRoutesForMapWithScheduleWithEncodedLine");rawRoutes=rs;
   for(const r of rs){
     if(r.IsVisibleOnMap===false)continue;
-    const id=LMAP[r.Description],color=id?R[id].color:(r.MapLineColor||"#444");
+    const id=LMAP[r.Description],color=id?R[id].color:hexc(r.MapLineColor,"#444");
     lroutes[r.RouteID]={id:r.RouteID,key:id||null,name:id?R[id].name:r.Description,short:id?SHORT[id]:r.Description.split(/\s+/).map(w=>w[0]).join("").slice(0,3).toUpperCase(),color,running:r.IsRunning!==false,raw:r};
     for(const s of r.Stops||[]){if(/buffer/i.test(s.Name||s.Description||""))continue;rsInfo[s.RouteStopID]={name:s.Name||s.Description,addr:s.AddressID,route:r.RouteID}}
   }
@@ -451,7 +452,7 @@ async function loadRoutes(){
   }
   routesDrawn=true;
   if(group.getLayers().length)map.fitBounds(group.getBounds(),{padding:[10,10]});
-  $("liveChips").innerHTML=Object.values(lroutes).map(o=>`<button type="button" data-r="${o.id}" aria-pressed="${!hiddenR.has(o.id)}"><span class="chip" style="background:${o.color}">${esc(o.short)}</span>${esc(o.name)}</button>`).join("");
+  $("liveChips").innerHTML=Object.values(lroutes).map(o=>`<button type="button" data-r="${esc(o.id)}" aria-pressed="${!hiddenR.has(o.id)}"><span class="chip" style="background:${o.color}">${esc(o.short)}</span>${esc(o.name)}</button>`).join("");
 }
 function stopPopup(addr,name){
   const age=(Date.now()-arrAt)/1000,rows=[];
@@ -494,7 +495,7 @@ function drawLive(){
   $("buses").innerHTML=vis.length?vis.slice().sort((a,b)=>(lroutes[a.RouteID]?.name||"").localeCompare(lroutes[b.RouteID]?.name||"")).map(v=>{
     const r=lroutes[v.RouteID]||{color:"#555",short:"?",name:"Unknown route"},n=nextFor(v.VehicleID)[0];
     const where=!v.IsOnRoute?"Off route":n?`Next: ${esc(n.name)}, ${eta(n.sec)}`:"No estimate yet";
-    return `<button type="button" class="busrow${v.VehicleID===followId?" on":""}" data-v="${v.VehicleID}"><div>${chip_r(r)}<b>${esc(v.Name)}</b><div class="via">${where}</div></div><div class="cd">${(+v.GroundSpeed||0)>1?"moving":"stopped"}<small>${(v.Seconds|0)}s ago</small></div></button>`}).join(""):`<div class="empty">No buses are out right now.</div>`;
+    return `<button type="button" class="busrow${v.VehicleID===followId?" on":""}" data-v="${esc(v.VehicleID)}"><div>${chip_r(r)}<b>${esc(v.Name)}</b><div class="via">${where}</div></div><div class="cd">${(+v.GroundSpeed||0)>1?"moving":"stopped"}<small>${(v.Seconds|0)}s ago</small></div></button>`}).join(""):`<div class="empty">No buses are out right now.</div>`;
   if(f){
     const r=lroutes[f.RouteID]||{name:"Unknown route"},n=nextFor(f.VehicleID);
     $("follow").innerHTML=`<div class="fol"><h3>Following ${esc(f.Name)} · ${esc(r.name)}</h3>${n.length?`<ol>${n.map(x=>`<li>${esc(x.name)}: ${eta(x.sec)}</li>`).join("")}</ol>`:"<p>No stop estimates for this bus yet.</p>"}<button type="button" id="unfollow">Stop following</button></div>`;
@@ -812,10 +813,10 @@ function addCity(d){
       else{byBlk[k]=ents.slice();blocks.push(byBlk[k])}}
     for(const b of blocks)for(const e of b)used.add(e.s);
     const id="TB_"+rid+"_"+sid,short=rt.short==="UC"?"Route UC":rt.short;
-    R[id]={name:short+" (city bus)",color:rt.color||"#2e7d32",days:DAYS[sv.days]||"Some days",url:"https://taps.ucmerced.edu/transportation/cattracks-and-route-uc/routes",city:true,uc:rt.short==="UC",rid,sid,rows:[],cols:[],blocks};
+    R[id]={name:short+" (city bus)",color:hexc(rt.color,"#2e7d32"),days:DAYS[sv.days]||"Some days",url:"https://taps.ucmerced.edu/transportation/cattracks-and-route-uc/routes",city:true,uc:rt.short==="UC",rid,sid,rows:[],cols:[],blocks};
     CITY.ids.push(id);CITY.svc[sid]=sv;
     // Timetable tables for the Routes tab, one per direction
-    const o=(CITY.rt[rid]||={id:rid,title:short,long:String(rt.long||"").replace(/^\S+\s*-\s*/,""),color:rt.color||"#2e7d32",tables:[],n:rt.short==="UC"?0:+rt.short.slice(1)});
+    const o=(CITY.rt[rid]||={id:rid,title:short,long:String(rt.long||"").replace(/^\S+\s*-\s*/,""),color:hexc(rt.color,"#2e7d32"),tables:[],n:rt.short==="UC"?0:+rt.short.slice(1)});
     const dirs={};for(const tr of trips)(dirs[tr.dir]||=[]).push(tr);
     for(const dir of Object.keys(dirs).sort()){
       const list=dirs[dir],cnt={};for(const tr of list){const k=tr.t.map(e=>e.s).join(",");cnt[k]=(cnt[k]||0)+1}

@@ -8,15 +8,19 @@ on:
     - cron: "17 13 * * 1"
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
       - run: node tools/build-data.mjs
@@ -26,7 +30,7 @@ jobs:
       - name: Places list
         continue-on-error: true
         run: |
-          pip install --quiet duckdb
+          pip install --quiet duckdb==2.0.1
           python tools/build-places.py
       - name: Commit changed files
         run: |
