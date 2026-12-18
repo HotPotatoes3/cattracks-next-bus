@@ -250,6 +250,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
   <p>Place search looks first in a list of Merced restaurants, shops and other places from the Overture Maps Foundation places data, then in Photon by komoot, or OpenStreetMap's Nominatim search when Photon is busy, both with OpenStreetMap data, and walking routes come from the OpenStreetMap routing service run by FOSSGIS. If you choose My current location, your location is sent only to that routing service.</p>
   <p>Route UC and the Merced city M routes (M1 to M7) are Merced County Transit's routes, called The Bus, not CatTracks. Their times come from The Bus's public schedule feed (GTFS) and are rebuilt every week. Only the timed stops are listed, and they aren't on the live map. Route UC follows the TAPS break calendar.</p>
   <p>Not included: the Resident Special that runs on some break days, because TAPS hasn't posted its times for this break.</p>
+  <p>Visits are counted with GoatCounter, which sets no cookies and doesn't track you across sites.</p>
   <p>A student-made page. It is not affiliated with or endorsed by UC Merced or TAPS.</p>
   <p><a href="https://taps.ucmerced.edu/transportation/cattracks-and-route-uc/routes">TAPS routes and break calendar</a> · <a href="https://ucm-taps.github.io/cattracks_schedules/">All schedules</a> · <a href="https://cattracks.ridesystems.net/routes">Live tracker</a></p>
 </footer>
@@ -1112,5 +1113,6 @@ loadCity().then(()=>{render();if(!ready)syncLive();if(st.tab==="p-place")plan()}
 setInterval(render,30000);
 }
 </script>
+<script data-goatcounter="https://guacapotato.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>
