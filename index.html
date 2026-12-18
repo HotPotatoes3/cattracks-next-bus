@@ -708,7 +708,6 @@ const CODE={};for(const c in ADDR)for(const a of ADDR[c])CODE[a]=c;
 let pmap=null,player=null,stopGeo=null,sugs=[],sugAbort=null,sugT=null,planN=0;const walkCache={},tableCache={};
 if(!st.pfrom||(st.pfrom!=="ME"&&!S[st.pfrom]))st.pfrom="UTC";
 $("pfrom").innerHTML=`<option value="ME">My current location</option>`+opts;$("pfrom").value=st.pfrom;
-{const m=location.hash.match(/^#at=([-\d.]+),([-\d.]+),?(.*)$/);if(m){st.place={name:decodeURIComponent(m[3]||"Dropped pin"),sub:"",lat:+m[1],lng:+m[2]};st.tab="p-place"}}
 if(st.place&&st.place.name)$("pq").value=st.place.name;else st.place=null;
 const hav=(a,b)=>{const r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng)*r,x=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
 const dist=m=>m<300?`${Math.max(50,Math.round(m*3.281/50)*50)} ft`:`${(m/1609.34).toFixed(1)} mi`;
