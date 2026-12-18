@@ -118,6 +118,33 @@ body:has(#p-live:not([hidden])) header .wrap,main.wrap:has(#p-live:not([hidden])
 #p-live>#map{grid-column:1;grid-row:2/span 6;height:min(calc(100vh - 32px),780px);min-height:460px;position:sticky;top:16px}
 #p-live>h2.sub{margin-top:0}
 }
+.srch{position:relative}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);overflow:hidden}
+.sug[hidden]{display:none}
+.sug button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px;color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer;min-height:44px}
+.sug button:last-child{border-bottom:0}
+.sug button span{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.sug button:hover,.sug button:focus-visible{background:var(--soft)}
+.sug p{padding:10px 12px;margin:0;font-size:14px;color:var(--mute)}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:14px 0 10px}
+.pcard h3{margin:0;font:700 19px/1.2 Barlow,sans-serif}
+.pcard p{margin:6px 0 0}
+.pcard .via{margin-top:2px}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.opt.best{border:2px solid var(--gold)}
+.opt .ot{font:700 13px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin-bottom:4px}
+.steps{margin:0;padding-left:20px}
+.steps li{margin:5px 0}
+.steps .chip{margin-right:4px}
+.opt .ab2{margin-top:8px;background:none;border:0;padding:0;color:inherit;font:600 14px Barlow,sans-serif;text-decoration:underline;cursor:pointer;min-height:32px}
+.plinks{display:grid;gap:8px;margin:12px 0 4px}
+a.go{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center;padding:0 12px}
+.go.alt{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+#pmap{height:min(50vh,420px);border-radius:12px;border:1px solid var(--line);background:var(--soft);z-index:0;margin-top:12px}
+#pmap[hidden]{display:none}
+.ppin{width:22px;height:22px;background:#f2b705;border:3px solid #002856;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.mepin{width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35)}
+@media (max-width:440px){nav{gap:0}nav button{font-size:15px;padding:12px 2px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -131,6 +158,7 @@ body:has(#p-live:not([hidden])) header .wrap,main.wrap:has(#p-live:not([hidden])
   <nav role="tablist">
     <button role="tab" id="tab-stop" aria-selected="true" data-p="p-stop">Next bus</button>
     <button role="tab" id="tab-ab" aria-selected="false" data-p="p-ab">A to B</button>
+    <button role="tab" id="tab-place" aria-selected="false" data-p="p-place">Places</button>
     <button role="tab" id="tab-live" aria-selected="false" data-p="p-live">Live map</button>
     <button role="tab" id="tab-routes" aria-selected="false" data-p="p-routes">Routes</button>
   </nav>
@@ -162,6 +190,19 @@ body:has(#p-live:not([hidden])) header .wrap,main.wrap:has(#p-live:not([hidden])
     <p class="hint">Times are from the printed timetables, which list departure times. Buses can run a few minutes off, so check the live map when it's close.</p>
   </section>
 
+  <section class="panel" id="p-place" hidden>
+    <label for="pq">Where to?</label>
+    <div class="srch">
+      <input id="pq" type="search" placeholder="A place or address in Merced" autocomplete="off" enterkeyhint="search" aria-controls="psug">
+      <div class="sug" id="psug" role="listbox" hidden></div>
+    </div>
+    <label for="pfrom" style="margin-top:12px">Leaving from</label>
+    <select id="pfrom"></select>
+    <div id="pres"></div>
+    <div id="pmap" hidden></div>
+    <p class="hint">Search for any place, and this shows the closest CatTracks stops, the bus that gets you there and the walk from the stop. Bus times are from the printed timetables.</p>
+  </section>
+
   <section class="panel" id="p-live" hidden>
     <div class="chips" id="liveChips"></div>
     <div id="map"></div>
@@ -186,6 +227,7 @@ body:has(#p-live:not([hidden])) header .wrap,main.wrap:has(#p-live:not([hidden])
   </details>
   <p>Timetables copied from UC Merced TAPS route pages on Dec 17, 2026 (Bobcat Express, C-1, C-2, E-1, E-2, FastCat, FastCat 2, G Line, Yosemite Express). Break days follow the TAPS Fall Finals and Winter Break 2026-2027 calendar. Times are not live.</p>
   <p>Live bus positions and arrival estimates come from the CatTracks live tracker's public map feed, the same data its map uses. It isn't an official API, so it could change without notice.</p>
+  <p>Place search uses Photon by komoot with OpenStreetMap data, and walking routes come from the OpenStreetMap routing service run by FOSSGIS. If you choose My current location, your location is sent only to that routing service.</p>
   <p>Not included yet: Route UC and the Merced city M routes, and the Resident Special that runs on some break days.</p>
   <p>A student-made page. It is not affiliated with or endorsed by UC Merced or TAPS.</p>
   <p><a href="https://taps.ucmerced.edu/transportation/cattracks-and-route-uc/routes">TAPS routes and break calendar</a> · <a href="https://ucm-taps.github.io/cattracks_schedules/">All schedules</a> · <a href="https://cattracks.ridesystems.net/routes">Live tracker</a></p>
@@ -381,7 +423,7 @@ $("stop").innerHTML=opts;$("from").innerHTML=opts;$("to").innerHTML=opts;
 
 let st={tab:"p-stop",stop:"UTC",from:"UTC",to:"AMT",day:null,allDeps:false,allTrips:false};
 try{Object.assign(st,JSON.parse(localStorage.getItem("cattracks")||"{}"),{day:null,allDeps:false,allTrips:false})}catch(e){}
-const save=()=>{try{localStorage.setItem("cattracks",JSON.stringify({tab:st.tab,stop:st.stop,from:st.from,to:st.to}))}catch(e){}};
+const save=()=>{try{localStorage.setItem("cattracks",JSON.stringify({tab:st.tab,stop:st.stop,from:st.from,to:st.to,pfrom:st.pfrom,place:st.place}))}catch(e){}};
 
 const presets=[["UTC","AMT","Campus to Amtrak"],["AMT","UTC","Amtrak to campus"],["UTC","RST","Campus to R St. Village"],["RST","UTC","R St. Village to campus"],["UTC","MAL","Campus to Merced Mall"]];
 $("presets").innerHTML=presets.map((p,i)=>`<button type="button" data-i="${i}">${esc(p[2])}</button>`).join("");
@@ -660,17 +702,152 @@ $("liveChips").addEventListener("click",e=>{const b=e.target.closest("[data-r]")
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&st.tab==="p-live")tick(false)});
 const syncLive=()=>{if(st.tab==="p-live")startLive();else stopLive();if(st.tab==="p-live"||!st.open){clearInterval(detTimer);detTimer=null}};
 
-for(const b of document.querySelectorAll("nav button"))b.addEventListener("click",()=>{st.tab=b.dataset.p;save();render();syncLive()});
+// ---------- Places ----------
+const PH="https://photon.komoot.io/api/",FOOT="https://routing.openstreetmap.de/routed-foot/route/v1/driving/";
+const CODE={};for(const c in ADDR)for(const a of ADDR[c])CODE[a]=c;
+let pmap=null,player=null,stopGeo=null,sugs=[],sugAbort=null,sugT=null,planN=0;const walkCache={};
+if(!st.pfrom||(st.pfrom!=="ME"&&!S[st.pfrom]))st.pfrom="UTC";
+$("pfrom").innerHTML=`<option value="ME">My current location</option>`+opts;$("pfrom").value=st.pfrom;
+if(st.place&&st.place.name)$("pq").value=st.place.name;else st.place=null;
+const hav=(a,b)=>{const r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng)*r,x=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
+const dist=m=>m<300?`${Math.max(50,Math.round(m*3.281/50)*50)} ft`:`${(m/1609.34).toFixed(1)} mi`;
+const estWalk=m=>Math.max(1,Math.round(m*1.25/80));
+const walkTxt=(w,f)=>f==="card"?`a ${w.min} min walk (${dist(w.m)})`:f==="walk"?`${w.min} min walk (${dist(w.m)})`:`${w.min} min (${dist(w.m)})`;
+async function stopsGeo(){
+  if(stopGeo)return stopGeo;
+  await routeData();
+  const seen={};
+  for(const r of rawRoutes||[]){if(r.IsVisibleOnMap===false)continue;
+    for(const s of r.Stops||[]){if(/buffer/i.test(s.Name||s.Description||"")||seen[s.AddressID]||!s.Latitude)continue;
+      const code=CODE[s.AddressID]||null;seen[s.AddressID]={addr:s.AddressID,name:code?S[code]:(s.Name||s.Description),lat:+s.Latitude,lng:+s.Longitude,code}}}
+  stopGeo=Object.values(seen);if(!stopGeo.length)throw new Error("no stops");return stopGeo;
+}
+function plabel(f){const p=f.properties||{},street=[p.housenumber,p.street].filter(Boolean).join(" ");
+  const name=p.name||street||p.city||"Unnamed place",sub=[p.name?street:"",p.city||p.county,p.state].filter(Boolean).join(", ");
+  return {name,sub,lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0]}}
+async function searchPlaces(q){
+  if(sugAbort)sugAbort.abort();sugAbort=new AbortController();
+  const r=await fetch(`${PH}?q=${encodeURIComponent(q)}&lat=37.33&lon=-120.47&limit=6&lang=en&bbox=-120.75,37.15,-120.25,37.5`,{signal:sugAbort.signal});
+  if(!r.ok)throw new Error(r.status);const d=await r.json();
+  const out=[],k=new Set();for(const f of d.features||[]){const p=plabel(f),key=p.name+"|"+p.sub;if(!k.has(key)){k.add(key);out.push(p)}}return out;
+}
+function showSug(msg){const b=$("psug");
+  if(msg){b.hidden=false;b.innerHTML=`<p>${esc(msg)}</p>`;return}
+  if(!sugs.length){b.hidden=true;b.innerHTML="";return}
+  b.hidden=false;b.innerHTML=sugs.map((p,i)=>`<button type="button" role="option" data-i="${i}">${esc(p.name)}${p.sub?`<span>${esc(p.sub)}</span>`:""}</button>`).join("")}
+async function runSearch(q,pickFirst){
+  try{sugs=await searchPlaces(q);
+    if(pickFirst&&sugs[0]){pick(sugs[0]);return}
+    showSug(sugs.length?null:"No matches around Merced. Try a street address or another name.")}
+  catch(err){if(err.name!=="AbortError"){sugs=[];showSug("Place search isn't responding right now. Try again in a moment.")}}
+}
+$("pq").addEventListener("input",e=>{clearTimeout(sugT);const q=e.target.value.trim();if(q.length<3){sugs=[];showSug();return}sugT=setTimeout(()=>runSearch(q,false),350)});
+$("pq").addEventListener("keydown",e=>{if(e.key==="Escape"){sugs=[];showSug();return}if(e.key!=="Enter")return;e.preventDefault();clearTimeout(sugT);const q=e.target.value.trim();if(q.length>=2)runSearch(q,true)});
+$("psug").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)pick(sugs[+b.dataset.i])});
+document.addEventListener("click",e=>{if(!e.target.closest(".srch")){sugs=[];showSug()}});
+function pick(p){st.place=p;$("pq").value=p.name;sugs=[];showSug();$("pq").blur();save();plan()}
+$("pfrom").addEventListener("change",e=>{st.pfrom=e.target.value;save();plan()});
+function myLoc(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error("none"));navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),rej,{enableHighAccuracy:true,timeout:12000,maximumAge:60000})})}
+function nextTrip(sv,from,to,after){
+  let best=null;
+  for(const id of sv.ids)R[id].blocks.forEach((b,bi)=>{for(let p=0;p<b.length-1;p++){const e=b[p];if(e.s!==from||e.req||e.t<after)continue;
+    for(let q=p+1;q<b.length;q++){if(b[q].t-e.t>120)break;if(b[q].s===to){if(!best||b[q].t<best.arr||(b[q].t===best.arr&&e.t>best.dep))best={id,dep:e.t,arr:b[q].t,req:b[q].req};break}}}});
+  return best;
+}
+async function walkRoute(a,b){
+  const key=[a.lat,a.lng,b.lat,b.lng].map(x=>(+x).toFixed(5)).join(",");if(walkCache[key])return walkCache[key];
+  const r=await fetch(`${FOOT}${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`);if(!r.ok)throw new Error(r.status);
+  const d=await r.json(),x=d.routes&&d.routes[0];if(!x)throw new Error("no route");
+  return walkCache[key]={m:x.distance,min:Math.max(1,Math.round(x.duration/60)),line:x.geometry.coordinates.map(c=>[c[1],c[0]])};
+}
+function pickDistinct(list,n,far){const out=[],seen=new Set();for(const s of list){if(seen.has(s.code))continue;seen.add(s.code);if(out.length<n||s.d<far)out.push(s);if(out.length>=n+2)break}return out}
+function gLinks(o,P){
+  const dst=`${P.lat},${P.lng}`,org=o&&o.lat!=null?`&origin=${o.lat},${o.lng}`:"";
+  return `<div class="plinks"><a class="go" href="https://www.google.com/maps/dir/?api=1${org}&destination=${dst}&travelmode=transit" target="_blank" rel="noopener">Transit directions in Google Maps ↗</a><a class="go alt" href="https://www.google.com/maps/dir/?api=1${org}&destination=${dst}&travelmode=walking" target="_blank" rel="noopener">Walking directions in Google Maps ↗</a></div>`;
+}
+async function plan(){
+  const P=st.place;
+  if(!P){$("pres").innerHTML="";$("pmap").hidden=true;return}
+  const my=++planN;
+  $("pres").innerHTML=`<div class="livebox"><span class="dot"></span>Finding the closest stops to ${esc(P.name)}…</div>`;
+  let stops,me=null;
+  try{stops=await stopsGeo()}catch(e){if(my===planN)$("pres").innerHTML=`<div class="empty">Couldn't load the bus stop locations from the live tracker right now. Try again in a moment.</div>${gLinks(null,P)}`;return}
+  if(st.pfrom==="ME"){try{me=await myLoc()}catch(e){if(my===planN)$("pres").innerHTML=`<div class="empty">Couldn't get your location. Allow location for this page, or pick a stop under Leaving from.</div>`;return}}
+  if(my!==planN)return;
+  const {date:today,min:now}=laNow(),day=st.day||today,isToday=day===today,sv=service(day),start=isToday?now:-1;
+  const coded=stops.filter(s=>s.code);
+  const near=stops.map(s=>({...s,d:hav(P,s)})).sort((a,b)=>a.d-b.d);
+  const dests=pickDistinct(near.filter(s=>s.code),2,1200);
+  let origin,oc;
+  if(me){origin={...me,name:"your location"};oc=pickDistinct(coded.map(s=>({...s,d:hav(me,s)})).sort((a,b)=>a.d-b.d),2,900)}
+  else{const g=coded.filter(s=>s.code===st.pfrom).map(s=>({...s,d:hav(P,s)})).sort((a,b)=>a.d-b.d)[0];origin=g?{lat:g.lat,lng:g.lng,name:S[st.pfrom]}:null;oc=[{code:st.pfrom,name:S[st.pfrom],lat:g?.lat,lng:g?.lng,d:0}]}
+  const opts2=[];
+  for(const o of oc){const wo=me?estWalk(o.d):0;for(const c of dests){if(o.code===c.code)continue;
+    const t=nextTrip(sv,o.code,c.code,start+wo);if(!t)continue;const wd=estWalk(c.d);
+    opts2.push({o,c,t,wo,wd,arrive:t.arr+wd})}}
+  opts2.sort((a,b)=>a.arrive-b.arrive||b.t.dep-a.t.dep);
+  const shown=[],sk=new Set();for(const x of opts2){const k=x.t.id+"|"+x.t.dep;if(sk.has(k))continue;sk.add(k);shown.push(x);if(shown.length>=3)break}
+  const n0=near[0],direct=origin&&origin.lat!=null?hav(origin,P):null;
+  let h=`<div class="pcard"><h3>${esc(P.name)}</h3>${P.sub?`<div class="via">${esc(P.sub)}</div>`:""}<p>Closest stop: <b>${esc(n0.name)}</b>, <span data-wk="${n0.addr}" data-f="card">about a ${estWalk(n0.d)} min walk (${dist(n0.d)})</span>.</p></div>`;
+  if(direct!=null&&direct<1300)h+=`<div class="opt${shown.length?"":" best"}"><div class="ot">Walk instead</div>It's about a <span data-wo="1" data-f="walk">${estWalk(direct)} min walk (${dist(direct)})</span> from ${esc(origin.name)}.</div>`;
+  if(!sv.ids.length)h+=`<div class="empty">No CatTracks buses run on this day.</div>`;
+  else if(n0.d>3000)h+=`<div class="empty">This place is ${dist(n0.d)} from the nearest CatTracks stop, so CatTracks may not be the best way there.</div>`;
+  else if(!shown.length){
+    const sameStop=oc.some(o=>dests.some(c=>c.code===o.code));
+    h+=`<div class="empty">${sameStop?`${esc(oc[0].name)} is already the closest stop, so you can walk from there.`:`No single CatTracks bus goes from ${esc(me?"the stops near you":S[st.pfrom])} to the stops near this place ${isToday?"for the rest of today":"on this day"}. Google Maps may show other options, like Merced's city buses.`}</div>`;
+  }else{
+    if(!isToday)h+=`<p class="hint" style="margin:0 0 8px">Showing the first buses on ${esc(nice(day))}. Pick today to see the next ones from now.</p>`;
+    h+=shown.map((x,i)=>{const {o,c,t}=x,wait=t.dep-now;
+      return `<div class="opt${i===0?" best":""}"><div class="ot">${i===0?"Best bus option":"Another option"}</div><ol class="steps">`+
+      (me?`<li>Walk to <b>${esc(o.name)}</b>: <span data-ws="${o.addr}">about ${x.wo} min (${dist(o.d)})</span></li>`:"")+
+      `<li>${chip(t.id)}Leave <b>${esc(o.name)}</b> at <b>${fmtPlain(t.dep)}</b>${isToday?(wait<=0?" (now)":` (in ${wait<60?wait+" min":Math.floor(wait/60)+"h "+wait%60+"m"})`):""}</li>`+
+      `<li>Get off at <b>${esc(c.name)}</b>${t.req?" (tell the driver, drop-off is on request)":` at ${fmtPlain(t.arr)}`}</li>`+
+      `<li>Walk to ${esc(P.name)}: <span data-wk="${c.addr}">about ${x.wd} min (${dist(c.d)})</span></li></ol>`+
+      `<p class="hint" style="margin-top:6px">You get there around <b data-arr="${i}">${fmtPlain(x.arrive)}</b>.</p>`+
+      `<button type="button" class="ab2" data-ab="${o.code}|${c.code}">See every bus on this trip in A to B</button></div>`}).join("");
+  }
+  h+=gLinks(origin,P);
+  $("pres").innerHTML=h;
+  // Map
+  try{
+    await loadLeaflet();if(my!==planN)return;
+    $("pmap").hidden=false;
+    if(!pmap){pmap=L.map("pmap");L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap contributors"}).addTo(pmap)}
+    pmap.invalidateSize();
+    if(player)player.remove();player=L.featureGroup().addTo(pmap);
+    const best=shown[0],focusC=best?best.c:n0;
+    L.marker([P.lat,P.lng],{icon:L.divIcon({className:"",html:'<div class="ppin"></div>',iconSize:[22,22],iconAnchor:[11,24]}),zIndexOffset:1000}).bindPopup(`<b>${esc(P.name)}</b>`).addTo(player);
+    for(const s of near.slice(0,6)){const on=s.addr===focusC.addr;L.circleMarker([s.lat,s.lng],{radius:on?8:6,color:"#002856",weight:2,fillColor:on?"#f2b705":"#fff",fillOpacity:1}).bindPopup(`<b>${esc(s.name)}</b><div>${dist(s.d)} from ${esc(P.name)}</div>`).addTo(player)}
+    if(me)L.marker([me.lat,me.lng],{icon:L.divIcon({className:"",html:'<div class="mepin"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).bindPopup("You are here").addTo(player);
+    if(best&&me)L.circleMarker([best.o.lat,best.o.lng],{radius:8,color:"#002856",weight:2,fillColor:"#f2b705",fillOpacity:1}).bindPopup(`<b>${esc(best.o.name)}</b><div>Get on here</div>`).addTo(player);
+    const pts=[[P.lat,P.lng],[focusC.lat,focusC.lng]];if(me)pts.push([me.lat,me.lng]);
+    pmap.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:17});
+    setTimeout(()=>pmap.invalidateSize(),60);
+    // Real walking routes
+    const legs=[[focusC,P,`[data-wk="${focusC.addr}"]`]];if(best&&me)legs.push([me,best.o,`[data-ws="${best.o.addr}"]`]);
+    else if(!best&&direct!=null&&direct<1300)legs.push([origin,P,`[data-wo="1"]`]);
+    for(const [a,b,sel] of legs){
+      walkRoute(a,b).then(w=>{if(my!==planN)return;
+        L.polyline(w.line,{color:"#002856",weight:4,opacity:.85,dashArray:"2 8",lineCap:"round"}).addTo(player);
+        for(const el of document.querySelectorAll(`#pres ${sel}`))el.textContent=walkTxt(w,el.dataset.f);
+        if(sel.startsWith("[data-wk")&&best&&best.c.addr===a.addr){const el=document.querySelector('#pres [data-arr="0"]');if(el)el.textContent=fmtPlain(best.t.arr+w.min)}
+      }).catch(()=>{});
+    }
+  }catch(e){}
+}
+$("pres").addEventListener("click",e=>{const b=e.target.closest("[data-ab]");if(!b)return;const [f,t]=b.dataset.ab.split("|");st.from=f;st.to=t;st.allTrips=false;st.tab="p-ab";save();render();syncLive();window.scrollTo({top:0,behavior:"smooth"})});
+
+for(const b of document.querySelectorAll("nav button"))b.addEventListener("click",()=>{st.tab=b.dataset.p;save();render();syncLive();if(st.tab==="p-place")plan()});
 $("stop").addEventListener("change",e=>{st.stop=e.target.value;st.allDeps=false;save();render()});
 $("from").addEventListener("change",e=>{st.from=e.target.value;st.allTrips=false;save();render()});
 $("to").addEventListener("change",e=>{st.to=e.target.value;st.allTrips=false;save();render()});
 $("swap").addEventListener("click",()=>{[st.from,st.to]=[st.to,st.from];save();render()});
 $("presets").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const p=presets[+b.dataset.i];st.from=p[0];st.to=p[1];st.allTrips=false;save();render()});
-$("day").addEventListener("change",e=>{st.day=e.target.value||null;render()});
-$("todayBtn").addEventListener("click",()=>{st.day=null;render()});
+$("day").addEventListener("change",e=>{st.day=e.target.value||null;render();if(st.tab==="p-place")plan()});
+$("todayBtn").addEventListener("click",()=>{st.day=null;render();if(st.tab==="p-place")plan()});
 $("moreDeps").addEventListener("click",()=>{st.allDeps=true;render()});
 $("moreTrips").addEventListener("click",()=>{st.allTrips=true;render()});
-render();syncLive();
+render();syncLive();if(st.tab==="p-place")plan();
 setInterval(render,30000);
 }
 </script>
