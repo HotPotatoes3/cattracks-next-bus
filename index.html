@@ -969,13 +969,25 @@ async function plan(){
   let groups=Object.values(pats).sort((a,b)=>a[0].arrive-b[0].arrive||a[0].walk-b[0].walk).slice(0,6);
   for(const z of [quick,lessW])if(z&&!groups.some(g=>g[0].pat===z.pat))groups.push(pats[z.pat]);
   const n0=near[0],direct=directW&&!(me==null&&og==null)?directW:null;
-  // Say so when the closest stop has no buses this day (or none left today)
-  let nob="";
-  if(n0.code&&sv.ids.length){let any=false,later=false;
-    for(const id of sv.ids)for(const bl of R[id].blocks)for(const e of bl){if(e.s!==n0.code||e.end)continue;any=true;if(e.t>=start)later=true}
-    const wd=nice(day).split(",")[0];
-    if(!any)nob=`${esc(n0.name)} has no buses ${isToday?"today":"on "+wd}.`;else if(isToday&&!later)nob=`${esc(n0.name)} has no more buses today.`}
-  let h=`<div class="pcard"><h3>${esc(P.name)}</h3>${P.sub?`<div class="via">${esc(P.sub)}</div>`:""}<p>Closest stop: <b>${esc(n0.name)}</b>, ${n0.w.est?"about ":""}<span data-wk="${n0.addr}" data-f="card">${walkTxt(n0.w,"card")}</span>.</p>${nob?`<p class="nob">${nob}</p>`:""}</div>`;
+  // The closest stop counts only if one bus goes there from where you leave, with no change of bus
+  const wd=nice(day).split(",")[0],dayTxt=isToday?"for the rest of today":"on "+wd,fromTxt=me?"the stops near you":S[st.pfrom];
+  const oSet=new Set(oc.map(o=>o.code)),oAfter={};for(const o of oc)oAfter[o.code]=start<0?-1:start+(me?o.w.min:0);
+  const reach=new Set();
+  for(const id of sv.ids)for(const bl of R[id].blocks)for(let p=0;p<bl.length-1;p++){const e=bl[p];if(!oSet.has(e.s)||e.req||e.end||e.t<oAfter[e.s])continue;
+    for(let q=p+1;q<bl.length;q++){const x=bl[q];if(x.t-e.t>120)break;reach.add(x.s)}}
+  const nd=near.find(s=>s.code&&(oSet.has(s.code)||reach.has(s.code)))||null;
+  const stopLine=(s,lead)=>`<p>${lead}: <b>${esc(s.name)}</b>, ${s.w.est?"about ":""}<span data-wk="${s.addr}" data-f="card">${walkTxt(s.w,"card")}</span>.</p>`;
+  let why="";
+  if(nd!==n0&&sv.ids.length){let any=false,later=false;
+    if(n0.code)for(const id of sv.ids)for(const bl of R[id].blocks)for(const e of bl){if(e.s!==n0.code||e.end)continue;any=true;if(e.t>=start)later=true}
+    const near0=`${esc(n0.name)} is closer (${n0.w.est?"about ":""}${n0.w.min} min walk)`;
+    if(!n0.code||!any)why=`${near0}, but it has no buses ${isToday?"today":"on "+wd}.`;
+    else if(isToday&&!later)why=`${near0}, but it has no more buses today.`;
+    else if(all.some(y=>y.c.code===n0.code))why=`${near0}, but getting there needs a change of bus.`;
+    else why=`${near0}, but no bus from ${esc(fromTxt)} gets there ${dayTxt}, even with one change.`}
+  let h=`<div class="pcard"><h3>${esc(P.name)}</h3>${P.sub?`<div class="via">${esc(P.sub)}</div>`:""}`+
+    (nd?stopLine(nd,`Closest stop with a direct bus from ${esc(fromTxt)}`)+(why?`<p class="nob">${why}</p>`:""):
+      stopLine(n0,"Closest stop")+(sv.ids.length&&best?`<p class="nob">No single bus from ${esc(fromTxt)} gets to a stop near here ${dayTxt}, so every trip below changes buses.</p>`:""))+`</div>`;
   const walkWins=direct&&(direct.min<=20||(best&&direct.min<=best.arrive-(isToday?now:best.dep)));
   if(walkWins)h+=`<div class="opt${best?"":" best"}"><div class="ot">Walk instead</div>It's ${direct.est?"about ":""}<span data-wo="1" data-f="card">${walkTxt(direct,"card")}</span> from ${esc(origin.name)}.</div>`;
   if(!sv.ids.length)h+=`<div class="empty">No buses run on this day.</div>`;
