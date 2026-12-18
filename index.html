@@ -956,7 +956,9 @@ async function plan(){
   if(me){const oc0=coded.map(s=>({...s,d:hav(me,s)})).sort((a,b)=>a.d-b.d).filter((s,i)=>i<10);const wM=await walkTable(me,oc0);if(my!==planN)return;
     oc0.forEach((s,i)=>s.w=wM[i]);oc=byCode(oc0.sort((a,b)=>a.w.min-b.w.min),3,12)}
   else oc=[{code:st.pfrom,name:S[st.pfrom],lat:og?.lat,lng:og?.lng,d:0,w:{m:0,min:0}}];
-  const all=planTrips(sv,oc,byCode(near,6,20),start,me);
+  const all0=planTrips(sv,oc,byCode(near,6,20),start,me),dir1=all0.filter(y=>y.legs.length===1),minDW=Math.min(...dir1.map(y=>y.walk));
+  // A change of bus only stays if it saves real walking, or no single bus around the same time does about as well
+  const all=all0.filter(x=>x.legs.length===1||x.walk<=minDW-5||!dir1.some(y=>y.dep>=x.dep-15&&y.arrive<=x.arrive+10&&y.walk<=x.walk+5));
   // Quickest: gets you there first. Least walking: the least walking in total, then the earliest of those.
   const quick=all.slice().sort((a,b)=>a.arrive-b.arrive||a.walk-b.walk||a.legs.length-b.legs.length)[0]||null;
   // Walks within 3 minutes of the shortest count as the same, so a minute saved never costs a much later trip
