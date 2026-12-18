@@ -151,6 +151,7 @@ p.grp{margin:0 2px 10px}
 .tl1 .dur{color:var(--mute);font-size:14px;white-space:nowrap}
 .tl2{margin-top:3px;font-size:14px;color:var(--mute);line-height:1.7}
 .tl2 .chip{font-size:12px;padding:1px 6px}
+.tl3{margin-top:2px;font-size:13px;color:var(--mute)}
 .opt .ab2{margin-top:8px;background:none;border:0;padding:0;color:inherit;font:600 14px Barlow,sans-serif;text-decoration:underline;cursor:pointer;min-height:32px}
 .plinks{display:grid;gap:8px;margin:12px 0 4px}
 a.go{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center;padding:0 12px}
@@ -924,8 +925,8 @@ function planTrips(sv,oc,dests,start,me){
           const l2=L.find(y=>y.dep>=x.t+3&&y.dep<=x.t+60&&y.id!==id);if(l2)add(o,wo,[l1,{...l2,from:x.s,to:c.code}],c)}}}}
   opts.sort((a,b)=>a.score-b.score||a.walk-b.walk||b.dep-a.dep);
   const out=[],seen=new Set();
-  for(const x of opts){const k=x.legs[0].id+"@"+x.dep+"#"+x.o.code+"#"+x.legs.length;if(seen.has(k))continue;
-    if(out.some(y=>y.dep>=x.dep&&y.arrive<=x.arrive&&y.legs.length<=x.legs.length&&y.walk<=x.walk+10))continue;
+  for(const x of opts){x.pat=x.o.code+"|"+x.legs.map(l=>l.id+":"+l.from+">"+l.to).join("|");const k=x.pat+"@"+x.dep;if(seen.has(k))continue;
+    if(out.some(y=>y.dep>=x.dep&&y.arrive<=x.arrive&&y.legs.length<=x.legs.length&&y.walk<=x.walk))continue;
     seen.add(k);out.push(x)}
   return out;
 }
@@ -956,9 +957,15 @@ async function plan(){
     oc0.forEach((s,i)=>s.w=wM[i]);oc=byCode(oc0.sort((a,b)=>a.w.min-b.w.min),3,12)}
   else oc=[{code:st.pfrom,name:S[st.pfrom],lat:og?.lat,lng:og?.lng,d:0,w:{m:0,min:0}}];
   const all=planTrips(sv,oc,byCode(near,6,20),start,me);
-  const best=all.slice().sort((a,b)=>a.score-b.score||a.walk-b.walk)[0]||null;
-  const list=all.slice().sort((a,b)=>a.arrive-b.arrive||a.legs.length-b.legs.length||a.walk-b.walk).slice(0,8);
-  const shown=best?[best]:[];
+  // Quickest: gets you there first. Least walking: the least walking in total, then the earliest of those.
+  const quick=all.slice().sort((a,b)=>a.arrive-b.arrive||a.walk-b.walk||a.legs.length-b.legs.length)[0]||null;
+  // Walks within 3 minutes of the shortest count as the same, so a minute saved never costs a much later trip
+  const minW=Math.min(...all.map(y=>y.walk)),lessW=all.filter(y=>y.walk<=minW+3).sort((a,b)=>a.arrive-b.arrive||a.walk-b.walk||a.legs.length-b.legs.length)[0]||null;
+  const best=quick;
+  // The list: trips that take the same buses to the same stop are one line, with their other times
+  const pats={};for(const y of all.slice().sort((a,b)=>a.arrive-b.arrive||b.dep-a.dep))(pats[y.pat]||=[]).push(y);
+  let groups=Object.values(pats).sort((a,b)=>a[0].arrive-b[0].arrive||a[0].walk-b[0].walk).slice(0,6);
+  for(const z of [quick,lessW])if(z&&!groups.some(g=>g[0].pat===z.pat))groups.push(pats[z.pat]);
   const n0=near[0],direct=directW&&!(me==null&&og==null)?directW:null;
   // Say so when the closest stop has no buses this day (or none left today)
   let nob="";
@@ -976,22 +983,28 @@ async function plan(){
     h+=`<div class="empty">${sameStop?`${esc(oc[0].name)} is already the closest stop, so you can walk from there.`:`No bus, even with one change, goes from ${esc(me?"the stops near you":S[st.pfrom])} to the stops near this place ${isToday?"for the rest of today":"on this day"}. Google Maps may show other ways.`}</div>`;
   }else{
     if(!isToday)h+=`<p class="hint" style="margin:0 0 8px">Showing the first buses on ${esc(nice(day))}. Pick today to see the next ones from now.</p>`;
-    const x=best,wait=x.dep-now,l1=x.legs[0],l2=x.legs[1];
-    h+=`<div class="opt best"><div class="ot">Best bus option</div><ol class="steps">`+
+    const dur=y=>{const d=y.arrive-(y.dep-y.wo);return d<60?d+" min":Math.floor(d/60)+"h "+d%60+"m"};
+    const card=(x,title)=>{const wait=x.dep-now,l1=x.legs[0],l2=x.legs[1],last=x.legs[x.legs.length-1];
+      return `<div class="opt best"><div class="ot">${title}</div><ol class="steps">`+
       (me?`<li>Walk to <b>${esc(x.o.name)}</b>: <span data-ws="${x.o.addr}">${walkTxt(x.o.w)}</span></li>`:"")+
       `<li>${chip(l1.id)}Leave <b>${esc(x.o.name)}</b> at <b>${fmtPlain(l1.dep)}</b>${isToday?(wait<=0?" (now)":` (in ${wait<60?wait+" min":Math.floor(wait/60)+"h "+wait%60+"m"})`):""}</li>`+
       (l2?`<li>Get off at <b>${esc(S[l1.to])}</b> at ${fmtPlain(l1.arr)} and change buses</li><li>${chip(l2.id)}Leave <b>${esc(S[l2.from])}</b> at <b>${fmtPlain(l2.dep)}</b> (${l2.dep-l1.arr} min wait)</li>`:"")+
-      `<li>Get off at <b>${esc(x.c.name)}</b>${x.legs[x.legs.length-1].req?" (tell the driver, drop-off is on request)":` at ${fmtPlain(x.legs[x.legs.length-1].arr)}`}</li>`+
+      `<li>Get off at <b>${esc(x.c.name)}</b>${last.req?" (tell the driver, drop-off is on request)":` at ${fmtPlain(last.arr)}`}</li>`+
       `<li>Walk to ${esc(P.name)}: <span data-wk="${x.c.addr}">${walkTxt(x.c.w)}</span></li></ol>`+
-      `<p class="hint" style="margin-top:6px">You get there around <b>${fmtPlain(x.arrive)}</b>.</p>`+
-      (l2?"":`<button type="button" class="ab2" data-ab="${x.o.code}|${x.c.code}">See every bus on this trip in A to B</button>`)+`</div>`;
-    if(list.length>1){
-      h+=`<div class="opt tall"><div class="ot">All transit options</div><ul class="tlist">`+list.map(y=>{const m1=y.legs[0],m2=y.legs[1],last=y.legs[y.legs.length-1],dur=y.arrive-(y.dep-y.wo);
-        return `<li${y===best?' class="on"':""}><div class="tl1"><span><b>${fmtPlain(y.dep-y.wo)}</b> to <b>${fmtPlain(y.arrive)}</b></span><span class="dur">${dur<60?dur+" min":Math.floor(dur/60)+"h "+dur%60+"m"}${y===best?" · best":""}</span></div><div class="tl2">`+
+      `<p class="hint" style="margin-top:6px">You get there around <b>${fmtPlain(x.arrive)}</b>, ${dur(x)} in all with ${x.walk} min of walking.</p>`+
+      (l2?"":`<button type="button" class="ab2" data-ab="${x.o.code}|${x.c.code}">See every bus on this trip in A to B</button>`)+`</div>`};
+    const same=lessW.pat===quick.pat&&lessW.dep===quick.dep;
+    h+=same?card(quick,"Quickest and least walking"):card(quick,"Quickest")+card(lessW,"Least walking");
+    if(groups.length>1||groups[0].length>1){
+      h+=`<div class="opt tall"><div class="ot">All transit options</div><ul class="tlist">`+groups.map(g=>{const y=g[0],m1=y.legs[0],m2=y.legs[1],last=y.legs[y.legs.length-1];
+        const tags=[y.pat===quick.pat?"quickest":"",y.pat===lessW.pat?"least walking":""].filter(Boolean).join(", ");
+        const more=g.slice(1,5).map(z=>fmtPlain(z.dep-z.wo));
+        return `<li${tags?' class="on"':""}><div class="tl1"><span><b>${fmtPlain(y.dep-y.wo)}</b> to <b>${fmtPlain(y.arrive)}</b></span><span class="dur">${dur(y)}${tags?" · "+tags:""}</span></div><div class="tl2">`+
           (me?`Walk ${y.wo} min to ${esc(y.o.name)}, then `:"")+
-          `${chip(m1.id)} at ${fmtPlain(m1.dep)}`+(m2?` to ${esc(S[m1.to])}, change to ${chip(m2.id)} at ${fmtPlain(m2.dep)}`:"")+
-          ` to ${esc(y.c.name)}${last.req?" (on request)":""}, then walk ${y.wd} min</div></li>`}).join("")+
-        `</ul><p class="hint" style="margin-top:6px">Sorted by when you get there. Includes city buses and trips with one change of bus at a shared stop. Times are from the printed timetables and The Bus's schedule, not live.</p></div>`;
+          `${chip(m1.id)}`+(m2?` to ${esc(S[m1.to])}, change to ${chip(m2.id)}`:"")+
+          ` to ${esc(y.c.name)}${last.req?" (on request)":""}, then walk ${y.wd} min</div>`+
+          (more.length?`<div class="tl3">Also leaves at ${more.join(", ")}${g.length>5?" and later":""}</div>`:"")+`</li>`}).join("")+
+        `</ul><p class="hint" style="margin-top:6px">Sorted by when you get there. Trips on the same buses are grouped, with their other times. Includes city buses and trips with one change of bus at a shared stop. Times are from the printed timetables and The Bus's schedule, not live.</p></div>`;
     }
   }
   h+=gLinks(origin,P);
