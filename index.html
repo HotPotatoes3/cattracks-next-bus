@@ -703,15 +703,16 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&st.tab===
 const syncLive=()=>{if(st.tab==="p-live")startLive();else stopLive();if(st.tab==="p-live"||!st.open){clearInterval(detTimer);detTimer=null}};
 
 // ---------- Places ----------
-const PH="https://photon.komoot.io/api/",FOOT="https://routing.openstreetmap.de/routed-foot/route/v1/driving/";
+const PH="https://photon.komoot.io/api/",OSRM="https://routing.openstreetmap.de/routed-foot/",FOOT=OSRM+"route/v1/driving/";
 const CODE={};for(const c in ADDR)for(const a of ADDR[c])CODE[a]=c;
-let pmap=null,player=null,stopGeo=null,sugs=[],sugAbort=null,sugT=null,planN=0;const walkCache={};
+let pmap=null,player=null,stopGeo=null,sugs=[],sugAbort=null,sugT=null,planN=0;const walkCache={},tableCache={};
 if(!st.pfrom||(st.pfrom!=="ME"&&!S[st.pfrom]))st.pfrom="UTC";
 $("pfrom").innerHTML=`<option value="ME">My current location</option>`+opts;$("pfrom").value=st.pfrom;
+{const m=location.hash.match(/^#at=([-\d.]+),([-\d.]+),?(.*)$/);if(m){st.place={name:decodeURIComponent(m[3]||"Dropped pin"),sub:"",lat:+m[1],lng:+m[2]};st.tab="p-place"}}
 if(st.place&&st.place.name)$("pq").value=st.place.name;else st.place=null;
 const hav=(a,b)=>{const r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng)*r,x=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
 const dist=m=>m<300?`${Math.max(50,Math.round(m*3.281/50)*50)} ft`:`${(m/1609.34).toFixed(1)} mi`;
-const estWalk=m=>Math.max(1,Math.round(m*1.25/80));
+const estWalk=m=>Math.max(1,Math.round(m*1.3/80));
 const walkTxt=(w,f)=>f==="card"?`a ${w.min} min walk (${dist(w.m)})`:f==="walk"?`${w.min} min walk (${dist(w.m)})`:`${w.min} min (${dist(w.m)})`;
 async function stopsGeo(){
   if(stopGeo)return stopGeo;
@@ -775,7 +776,19 @@ async function walkRoute(a,b){
   const d=await r.json(),x=d.routes&&d.routes[0];if(!x)throw new Error("no route");
   return walkCache[key]={m:x.distance,min:Math.max(1,Math.round(x.duration/60)),line:x.geometry.coordinates.map(c=>[c[1],c[0]])};
 }
-function pickDistinct(list,n,far){const out=[],seen=new Set();for(const s of list){if(seen.has(s.code))continue;seen.add(s.code);if(out.length<n||s.d<far)out.push(s);if(out.length>=n+2)break}return out}
+// Real walking time and distance from one point to many, in one call. Falls back to a rough estimate.
+async function walkTable(a,list){
+  const out=list.map(s=>({m:hav(a,s)*1.3,min:estWalk(hav(a,s)),est:true}));if(!list.length)return out;
+  const key=[a,...list].map(p=>(+p.lat).toFixed(5)+","+(+p.lng).toFixed(5)).join(";");
+  try{let d=tableCache[key];
+    if(!d){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),8000);
+      const r=await fetch(`${OSRM}table/v1/driving/${[a,...list].map(p=>p.lng+","+p.lat).join(";")}?sources=0&annotations=duration,distance`,{signal:ctl.signal});clearTimeout(to);
+      if(!r.ok)throw new Error(r.status);d=await r.json();if(d.code!=="Ok")throw new Error(d.code);tableCache[key]=d}
+    list.forEach((s,i)=>{const sec=d.durations[0][i+1],m=d.distances&&d.distances[0][i+1];if(sec!=null&&m!=null)out[i]={m,min:Math.max(1,Math.round(sec/60)),est:false}});
+  }catch(e){}
+  return out;
+}
+function byCode(list,max,slack){const out=[],seen=new Set();for(const s of list){if(!s.code||seen.has(s.code))continue;seen.add(s.code);if(out.length<2||(out.length<max&&s.w.min<=list[0].w.min+slack))out.push(s);else break}return out}
 function gLinks(o,P){
   const dst=`${P.lat},${P.lng}`,org=o&&o.lat!=null?`&origin=${o.lat},${o.lng}`:"";
   return `<div class="plinks"><a class="go" href="https://www.google.com/maps/dir/?api=1${org}&destination=${dst}&travelmode=transit" target="_blank" rel="noopener">Transit directions in Google Maps ↗</a><a class="go alt" href="https://www.google.com/maps/dir/?api=1${org}&destination=${dst}&travelmode=walking" target="_blank" rel="noopener">Walking directions in Google Maps ↗</a></div>`;
@@ -791,22 +804,33 @@ async function plan(){
   if(my!==planN)return;
   const {date:today,min:now}=laNow(),day=st.day||today,isToday=day===today,sv=service(day),start=isToday?now:-1;
   const coded=stops.filter(s=>s.code);
-  const near=stops.map(s=>({...s,d:hav(P,s)})).sort((a,b)=>a.d-b.d);
-  const dests=pickDistinct(near.filter(s=>s.code),2,1200);
-  let origin,oc;
-  if(me){origin={...me,name:"your location"};oc=pickDistinct(coded.map(s=>({...s,d:hav(me,s)})).sort((a,b)=>a.d-b.d),2,900)}
-  else{const g=coded.filter(s=>s.code===st.pfrom).map(s=>({...s,d:hav(P,s)})).sort((a,b)=>a.d-b.d)[0];origin=g?{lat:g.lat,lng:g.lng,name:S[st.pfrom]}:null;oc=[{code:st.pfrom,name:S[st.pfrom],lat:g?.lat,lng:g?.lng,d:0}]}
+  let origin=null,og=null;
+  if(me)origin={...me,name:"your location"};
+  else{og=coded.filter(s=>s.code===st.pfrom).map(s=>({...s,d:hav(P,s)})).sort((a,b)=>a.d-b.d)[0];if(og)origin={lat:og.lat,lng:og.lng,name:S[st.pfrom]}}
+  // Stops near the place, by real walking time (the straight line can cross rail tracks, canals and fences)
+  const cand=stops.map(s=>({...s,d:hav(P,s)})).sort((a,b)=>a.d-b.d).filter((s,i)=>i<12&&s.d<5000);
+  if(!cand.length)cand.push(stops.map(s=>({...s,d:hav(P,s)})).sort((a,b)=>a.d-b.d)[0]);
+  const wP=await walkTable(P,origin?[...cand,origin]:cand);if(my!==planN)return;
+  cand.forEach((s,i)=>s.w=wP[i]);const directW=origin?wP[cand.length]:null;
+  const near=cand.sort((a,b)=>a.w.min-b.w.min||a.w.m-b.w.m);
+  const dests=byCode(near,4,15);
+  let oc;
+  if(me){const oc0=coded.map(s=>({...s,d:hav(me,s)})).sort((a,b)=>a.d-b.d).filter((s,i)=>i<10);const wM=await walkTable(me,oc0);if(my!==planN)return;
+    oc0.forEach((s,i)=>s.w=wM[i]);oc=byCode(oc0.sort((a,b)=>a.w.min-b.w.min),3,12)}
+  else oc=[{code:st.pfrom,name:S[st.pfrom],lat:og?.lat,lng:og?.lng,d:0,w:{m:0,min:0}}];
   const opts2=[];
-  for(const o of oc){const wo=me?estWalk(o.d):0;for(const c of dests){if(o.code===c.code)continue;
-    const t=nextTrip(sv,o.code,c.code,start+wo);if(!t)continue;const wd=estWalk(c.d);
-    opts2.push({o,c,t,wo,wd,arrive:t.arr+wd})}}
-  opts2.sort((a,b)=>a.arrive-b.arrive||b.t.dep-a.t.dep);
+  for(const o of oc){const wo=me?o.w.min:0;for(const c of dests){if(o.code===c.code)continue;
+    const t=nextTrip(sv,o.code,c.code,start+wo);if(!t)continue;const wd=c.w.min,arrive=t.arr+wd,walk=wo+wd;
+    // Earliest arrival wins; each walking minute past 20 counts as an extra half minute, so a long walk only wins if it really gets you there sooner
+    opts2.push({o,c,t,wo,wd,arrive,walk,score:arrive+Math.max(0,walk-20)*0.5})}}
+  opts2.sort((a,b)=>a.score-b.score||a.walk-b.walk||b.t.dep-a.t.dep);
   const shown=[],sk=new Set();for(const x of opts2){const k=x.t.id+"|"+x.t.dep;if(sk.has(k))continue;sk.add(k);shown.push(x);if(shown.length>=3)break}
-  const n0=near[0],direct=origin&&origin.lat!=null?hav(origin,P):null;
-  let h=`<div class="pcard"><h3>${esc(P.name)}</h3>${P.sub?`<div class="via">${esc(P.sub)}</div>`:""}<p>Closest stop: <b>${esc(n0.name)}</b>, <span data-wk="${n0.addr}" data-f="card">about a ${estWalk(n0.d)} min walk (${dist(n0.d)})</span>.</p></div>`;
-  if(direct!=null&&direct<1300)h+=`<div class="opt${shown.length?"":" best"}"><div class="ot">Walk instead</div>It's about a <span data-wo="1" data-f="walk">${estWalk(direct)} min walk (${dist(direct)})</span> from ${esc(origin.name)}.</div>`;
+  const n0=near[0],direct=directW&&!(me==null&&og==null)?directW:null;
+  let h=`<div class="pcard"><h3>${esc(P.name)}</h3>${P.sub?`<div class="via">${esc(P.sub)}</div>`:""}<p>Closest stop: <b>${esc(n0.name)}</b>, ${n0.w.est?"about ":""}<span data-wk="${n0.addr}" data-f="card">${walkTxt(n0.w,"card")}</span>.</p></div>`;
+  const walkWins=direct&&(direct.min<=20||(shown[0]&&direct.min<=shown[0].arrive-(isToday?now:shown[0].t.dep)));
+  if(walkWins)h+=`<div class="opt${shown.length?"":" best"}"><div class="ot">Walk instead</div>It's ${direct.est?"about ":""}<span data-wo="1" data-f="card">${walkTxt(direct,"card")}</span> from ${esc(origin.name)}.</div>`;
   if(!sv.ids.length)h+=`<div class="empty">No CatTracks buses run on this day.</div>`;
-  else if(n0.d>3000)h+=`<div class="empty">This place is ${dist(n0.d)} from the nearest CatTracks stop, so CatTracks may not be the best way there.</div>`;
+  else if(n0.w.m>4000)h+=`<div class="empty">This place is ${walkTxt(n0.w,"card")} from the nearest CatTracks stop, so CatTracks may not be the best way there.</div>`;
   else if(!shown.length){
     const sameStop=oc.some(o=>dests.some(c=>c.code===o.code));
     h+=`<div class="empty">${sameStop?`${esc(oc[0].name)} is already the closest stop, so you can walk from there.`:`No single CatTracks bus goes from ${esc(me?"the stops near you":S[st.pfrom])} to the stops near this place ${isToday?"for the rest of today":"on this day"}. Google Maps may show other options, like Merced's city buses.`}</div>`;
@@ -814,10 +838,10 @@ async function plan(){
     if(!isToday)h+=`<p class="hint" style="margin:0 0 8px">Showing the first buses on ${esc(nice(day))}. Pick today to see the next ones from now.</p>`;
     h+=shown.map((x,i)=>{const {o,c,t}=x,wait=t.dep-now;
       return `<div class="opt${i===0?" best":""}"><div class="ot">${i===0?"Best bus option":"Another option"}</div><ol class="steps">`+
-      (me?`<li>Walk to <b>${esc(o.name)}</b>: <span data-ws="${o.addr}">about ${x.wo} min (${dist(o.d)})</span></li>`:"")+
+      (me?`<li>Walk to <b>${esc(o.name)}</b>: <span data-ws="${o.addr}">${walkTxt(o.w)}</span></li>`:"")+
       `<li>${chip(t.id)}Leave <b>${esc(o.name)}</b> at <b>${fmtPlain(t.dep)}</b>${isToday?(wait<=0?" (now)":` (in ${wait<60?wait+" min":Math.floor(wait/60)+"h "+wait%60+"m"})`):""}</li>`+
       `<li>Get off at <b>${esc(c.name)}</b>${t.req?" (tell the driver, drop-off is on request)":` at ${fmtPlain(t.arr)}`}</li>`+
-      `<li>Walk to ${esc(P.name)}: <span data-wk="${c.addr}">about ${x.wd} min (${dist(c.d)})</span></li></ol>`+
+      `<li>Walk to ${esc(P.name)}: <span data-wk="${c.addr}">${walkTxt(c.w)}</span></li></ol>`+
       `<p class="hint" style="margin-top:6px">You get there around <b data-arr="${i}">${fmtPlain(x.arrive)}</b>.</p>`+
       `<button type="button" class="ab2" data-ab="${o.code}|${c.code}">See every bus on this trip in A to B</button></div>`}).join("");
   }
@@ -832,7 +856,7 @@ async function plan(){
     if(player)player.remove();player=L.featureGroup().addTo(pmap);
     const best=shown[0],focusC=best?best.c:n0;
     L.marker([P.lat,P.lng],{icon:L.divIcon({className:"",html:'<div class="ppin"></div>',iconSize:[22,22],iconAnchor:[11,24]}),zIndexOffset:1000}).bindPopup(`<b>${esc(P.name)}</b>`).addTo(player);
-    for(const s of near.slice(0,6)){const on=s.addr===focusC.addr;L.circleMarker([s.lat,s.lng],{radius:on?8:6,color:"#002856",weight:2,fillColor:on?"#f2b705":"#fff",fillOpacity:1}).bindPopup(`<b>${esc(s.name)}</b><div>${dist(s.d)} from ${esc(P.name)}</div>`).addTo(player)}
+    for(const s of near.slice(0,6)){const on=s.addr===focusC.addr;L.circleMarker([s.lat,s.lng],{radius:on?8:6,color:"#002856",weight:2,fillColor:on?"#f2b705":"#fff",fillOpacity:1}).bindPopup(`<b>${esc(s.name)}</b><div>${s.w.est?"About ":""}${walkTxt(s.w,"walk")} to ${esc(P.name)}</div>`).addTo(player)}
     if(me)L.marker([me.lat,me.lng],{icon:L.divIcon({className:"",html:'<div class="mepin"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).bindPopup("You are here").addTo(player);
     if(best&&me)L.circleMarker([best.o.lat,best.o.lng],{radius:8,color:"#002856",weight:2,fillColor:"#f2b705",fillOpacity:1}).bindPopup(`<b>${esc(best.o.name)}</b><div>Get on here</div>`).addTo(player);
     const pts=[[P.lat,P.lng],[focusC.lat,focusC.lng]];if(me)pts.push([me.lat,me.lng]);
@@ -840,12 +864,11 @@ async function plan(){
     setTimeout(()=>pmap.invalidateSize(),60);
     // Real walking routes
     const legs=[[focusC,P,`[data-wk="${focusC.addr}"]`]];if(best&&me)legs.push([me,best.o,`[data-ws="${best.o.addr}"]`]);
-    else if(!best&&direct!=null&&direct<1300)legs.push([origin,P,`[data-wo="1"]`]);
+    else if(!best&&walkWins)legs.push([origin,P,`[data-wo="1"]`]);
     for(const [a,b,sel] of legs){
       walkRoute(a,b).then(w=>{if(my!==planN)return;
         L.polyline(w.line,{color:"#002856",weight:4,opacity:.85,dashArray:"2 8",lineCap:"round"}).addTo(player);
-        for(const el of document.querySelectorAll(`#pres ${sel}`))el.textContent=walkTxt(w,el.dataset.f);
-        if(sel.startsWith("[data-wk")&&best&&best.c.addr===a.addr){const el=document.querySelector('#pres [data-arr="0"]');if(el)el.textContent=fmtPlain(best.t.arr+w.min)}
+        // Only fill in the line on the map; times and distances already come from the same walking router
       }).catch(()=>{});
     }
   }catch(e){}
