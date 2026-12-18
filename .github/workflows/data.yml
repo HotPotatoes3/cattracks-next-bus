@@ -1,0 +1,28 @@
+name: Update data files
+
+on:
+  push:
+    branches: [main]
+    paths: [index.html, tools/build-data.mjs, .github/workflows/data.yml]
+  schedule:
+    - cron: "17 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/build-data.mjs
+      - name: Commit changed files
+        run: |
+          git add data
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git -c user.name=HotPotatoes3 -c user.email=97010592+HotPotatoes3@users.noreply.github.com commit -m "Update data files"
+          git push

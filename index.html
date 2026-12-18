@@ -145,8 +145,11 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
 .ppin{width:22px;height:22px;background:#f2b705;border:3px solid #002856;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .mepin{width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35)}
 @media (max-width:440px){nav{gap:0}nav button{font-size:15px;padding:12px 2px}}
+.embed header{padding-top:10px}.embed header .top,.embed footer{display:none}.onetab header nav{display:none}.onetab header{padding-bottom:2px}
+#embedCredit{display:none;text-align:center;font-size:13px;margin:4px 0 14px}.embed #embedCredit{display:block}#embedCredit a{color:var(--navy)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<script>{const q=new URLSearchParams(location.search);if(q.get("embed")==="1"){document.documentElement.classList.add("embed");if(q.get("tab"))document.documentElement.classList.add("onetab")}}</script>
 </head>
 <body>
 <header><div class="wrap">
@@ -217,6 +220,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
     <div id="routes"></div>
   </section>
 </main>
+<p id="embedCredit"><a href="https://hotpotatoes3.github.io/cattracks-next-bus/" target="_blank" rel="noopener">Open the full CatTracks next bus page ↗</a></p>
 
 <footer class="src wrap">
   <details class="fbx">
@@ -422,8 +426,11 @@ const opts=order.map(s=>`<option value="${s}">${esc(S[s])}</option>`).join("");
 $("stop").innerHTML=opts;$("from").innerHTML=opts;$("to").innerHTML=opts;
 
 let st={tab:"p-stop",stop:"UTC",from:"UTC",to:"AMT",day:null,allDeps:false,allTrips:false};
-try{Object.assign(st,JSON.parse(localStorage.getItem("cattracks")||"{}"),{day:null,allDeps:false,allTrips:false})}catch(e){}
-const save=()=>{try{localStorage.setItem("cattracks",JSON.stringify({tab:st.tab,stop:st.stop,from:st.from,to:st.to,pfrom:st.pfrom,place:st.place}))}catch(e){}};
+const EMBED=document.documentElement.classList.contains("embed");
+if(!EMBED)try{Object.assign(st,JSON.parse(localStorage.getItem("cattracks")||"{}"),{day:null,allDeps:false,allTrips:false})}catch(e){}
+{const q=new URLSearchParams(location.search),t={next:"p-stop",ab:"p-ab",places:"p-place",map:"p-live",routes:"p-routes"}[q.get("tab")];
+  if(t)st.tab=t;for(const k of ["stop","from","to"]){const v=(q.get(k)||"").toUpperCase();if(S[v])st[k]=v}}
+const save=()=>{if(EMBED)return;try{localStorage.setItem("cattracks",JSON.stringify({tab:st.tab,stop:st.stop,from:st.from,to:st.to,pfrom:st.pfrom,place:st.place}))}catch(e){}};
 
 const presets=[["UTC","AMT","Campus to Amtrak"],["AMT","UTC","Amtrak to campus"],["UTC","RST","Campus to R St. Village"],["RST","UTC","R St. Village to campus"],["UTC","MAL","Campus to Merced Mall"]];
 $("presets").innerHTML=presets.map((p,i)=>`<button type="button" data-i="${i}">${esc(p[2])}</button>`).join("");
