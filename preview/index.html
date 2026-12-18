@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<base href="/">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://gc.zgo.at https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: https://tile.openstreetmap.org https://cdnjs.cloudflare.com https://guacapotato.goatcounter.com https://maps.gstatic.com https://maps.googleapis.com; connect-src 'self' https://cattracks.transloc.com https://photon.komoot.io https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://guacapotato.goatcounter.com https://places.googleapis.com https://maps.googleapis.com; frame-src https://docs.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<title>Merced Next Bus</title>
+<meta name="application-name" content="Merced Next Bus">
+<meta name="apple-mobile-web-app-title" content="Merced Next Bus">
+<meta name="description" content="UC Merced CatTracks and Merced city bus times, trip planning and a live bus map.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111317" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+/* ---------- Tokens ---------- */
+:root{color-scheme:light dark;
+--bg:light-dark(#f2f3f5,#0b0c0e);
+--surface:light-dark(#ffffff,#16181b);
+--surface-2:light-dark(#f6f7f9,#1e2125);
+--line:light-dark(#e2e4e8,#2a2e33);
+--line-2:light-dark(#d0d4da,#3a3f46);
+--ink:light-dark(#111317,#eceef1);
+--ink-2:light-dark(#3a3f47,#c7ccd3);
+--mute:light-dark(#646b76,#8e96a2);
+--accent:light-dark(#002856,#f2c230);
+--accent-ink:light-dark(#ffffff,#16130a);
+--accent-soft:light-dark(#e8eef7,#2a2412);
+--soon:light-dark(#a54b00,#f6b34a);
+--ok:light-dark(#137a3e,#5fd08b);
+--ok-soft:light-dark(#e6f4ec,#13281c);
+--warn-bg:light-dark(#fff6e0,#2a2210);
+--warn-line:light-dark(#f0d48a,#5a4614);
+--navy:#002856;--gold:#f2b705;
+--r:12px;--r-sm:8px;
+--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--tab-h:64px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.45 var(--font);overflow-x:clip;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+a{color:inherit;text-underline-offset:2px;text-decoration-color:var(--line-2)}
+a:hover{text-decoration-color:currentColor}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto}
+
+/* ---------- Header ---------- */
+header{background:var(--surface);border-bottom:1px solid var(--line)}
+header .wrap{padding:14px 16px 12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{width:30px;height:30px;border-radius:8px;display:block}
+h1{font:700 18px/1.1 var(--font);letter-spacing:-.01em;margin:0}
+h1 span{color:var(--mute);font-weight:600}
+.clock{font:600 15px/1 var(--font);color:var(--ink-2);white-space:nowrap}
+.svc{margin:10px 0 0;font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:baseline}
+.svc::before{content:"";flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--ok);transform:translateY(-1px)}
+.svc b{color:var(--ink-2);font-weight:600}
+
+/* ---------- Tabs: bottom bar on phones, underline tabs on wide screens ---------- */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:1000;display:grid;grid-template-columns:repeat(5,1fr);
+background:color-mix(in srgb,var(--surface) 92%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px);
+border-top:1px solid var(--line);padding:0 4px env(safe-area-inset-bottom)}
+nav button{background:none;border:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+height:var(--tab-h);padding:6px 2px 8px;color:var(--mute);font:600 11px/1.1 var(--font);letter-spacing:.01em}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-selected=true]{color:var(--accent)}
+nav button[aria-selected=true] svg{stroke-width:2.1}
+body{padding-bottom:calc(var(--tab-h) + env(safe-area-inset-bottom))}
+@media (min-width:760px){
+  body{padding-bottom:0}
+  header .wrap{padding-bottom:0}
+  nav{position:static;display:flex;gap:24px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border:0;padding:0;margin-top:14px}
+  nav button{flex-direction:row;height:44px;padding:0;gap:7px;font-size:14px;border-bottom:2px solid transparent;border-radius:0}
+  nav svg{width:18px;height:18px}
+  nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+  nav button:hover{color:var(--ink)}
+}
+
+/* ---------- Layout ---------- */
+main{padding:16px}
+.panel[hidden]{display:none}
+.field{margin-bottom:14px}
+label{display:block;font-size:13px;font-weight:600;color:var(--ink-2);margin:0 0 6px}
+select,input{width:100%;font:500 16px/1.25 var(--font);color:var(--ink);background:var(--surface);border:1px solid var(--line-2);border-radius:var(--r-sm);padding:0 12px;height:46px}
+select{-webkit-appearance:none;appearance:none;padding-right:36px;cursor:pointer;
+background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23878e99' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+background-repeat:no-repeat;background-position:right 14px center}
+input::placeholder{color:var(--mute)}
+input[type=search]{padding-left:40px;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23878e99' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 13px center}
+select:hover,input:hover{border-color:var(--mute)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:12px}
+.ab{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:8px 10px;align-items:end;margin-bottom:16px}
+.ab .full{grid-column:1/-1}
+.swap{height:46px;width:46px;border-radius:var(--r-sm);border:1px solid var(--line-2);background:var(--surface);cursor:pointer;display:grid;place-items:center;color:var(--ink-2)}
+.swap svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.datebox{display:flex;gap:8px;align-items:flex-end;margin-bottom:14px}
+.datebox div{flex:1 1 auto;min-width:0}
+#day{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;height:46px;margin:0;text-align:left;line-height:normal;padding:0 12px}
+#day::-webkit-date-and-time-value{text-align:left;margin:0}
+#day::-webkit-datetime-edit{padding:0}
+main.wrap:has(#p-live:not([hidden])) .datebox{display:none}
+.today{flex:0 0 auto;-webkit-appearance:none;appearance:none;margin:0;height:46px;padding:0 16px;border-radius:var(--r-sm);border:1px solid var(--line-2);background:var(--surface);font:600 15px var(--font);cursor:pointer}
+
+/* ---------- Chips (presets, live map filters) ---------- */
+.chips{display:flex;gap:8px;margin:0 -16px 16px;padding:0 16px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;border:1px solid var(--line-2);background:var(--surface);border-radius:999px;padding:0 14px;height:36px;font:600 13px var(--font);cursor:pointer;white-space:nowrap;color:var(--ink-2)}
+.chips button:hover{border-color:var(--mute)}
+.chips button[aria-pressed=false]{opacity:.45}
+.chips button .chip{margin:0 2px 0 -6px}
+@media (min-width:760px){.chips{flex-wrap:wrap;overflow:visible;margin:0 0 16px;padding:0}}
+
+/* ---------- Grouped lists ---------- */
+.list{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.list:empty{display:none}
+.list>*+*{border-top:1px solid var(--line)}
+.dep{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;background:var(--surface)}
+.dep.gone{opacity:.5}
+.dep.tap{cursor:pointer;width:100%;text-align:left;border:0;border-radius:0;font:inherit}
+.dep.tap+.dep.tap{border-top:1px solid var(--line)}
+.dep.tap:hover{background:var(--surface-2)}
+.dep.tap .cd{display:grid;grid-template-columns:auto 14px;column-gap:8px;align-items:center}
+.dep.tap .cd small{grid-column:1}
+.dep.tap .cd::after{content:"";grid-column:2;grid-row:1/span 2;width:7px;height:7px;border-right:1.8px solid var(--mute);border-bottom:1.8px solid var(--mute);transform:rotate(45deg) translate(-2px,-2px);justify-self:center}
+.dep.tap[aria-expanded=true]{background:var(--surface-2)}
+.dep.tap[aria-expanded=true] .cd::after{transform:rotate(-135deg) translate(-2px,-2px)}
+.dep.tap:not(:has(.cd))::after{content:"";width:7px;height:7px;border-right:1.8px solid var(--mute);border-bottom:1.8px solid var(--mute);transform:rotate(45deg);margin-right:4px}
+.dep.tap[aria-expanded=true]:not(:has(.cd))::after{transform:rotate(-135deg)}
+.t{font:650 19px/1 var(--font);letter-spacing:-.01em;white-space:nowrap}
+.t small{font-size:12px;font-weight:600;color:var(--mute);margin-left:3px;letter-spacing:.02em}
+.via{font-size:13.5px;color:var(--mute);line-height:1.35;margin-top:5px}
+.via b{color:var(--ink-2);font-weight:600}
+.cd{font:650 17px/1.05 var(--font);text-align:right;white-space:nowrap}
+.cd small{display:block;font:500 12px/1.3 var(--font);color:var(--mute)}
+.cd.soon{color:var(--soon)}
+.chip{display:inline-flex;align-items:center;height:22px;border-radius:5px;padding:0 7px;font:700 12px/1 var(--font);letter-spacing:.01em;color:var(--fg,#fff);white-space:nowrap;vertical-align:middle;margin-right:6px}
+.empty{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 16px;color:var(--mute);text-align:center;font-size:14px}
+.list>.empty{border:0;border-radius:0}
+.more{margin-top:10px;width:100%;height:44px;border-radius:var(--r-sm);border:1px solid var(--line-2);background:var(--surface);font:600 14px var(--font);cursor:pointer;color:var(--ink-2)}
+.more:hover{border-color:var(--mute)}
+.hint{font-size:13px;color:var(--mute);margin:10px 2px 0;line-height:1.5}
+
+/* ---------- Trip detail ---------- */
+.det{background:var(--surface-2);padding:6px 16px 16px}
+.list>.det{border-top:0}
+.det h4{margin:10px 0 10px;font:600 13px var(--font);color:var(--ink-2)}
+.det ol{list-style:none;margin:0;padding:0 0 0 16px;border-left:3px solid var(--rc,#888)}
+.det li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;padding:5px 0;font-size:14px;position:relative}
+.det li::before{content:"";position:absolute;left:-23px;top:10px;width:11px;height:11px;border-radius:50%;background:var(--surface-2);border:2px solid var(--rc,#888)}
+.det li.hi{font-weight:650}
+.det li.hi::before{background:var(--rc,#888)}
+.det li.dim{color:var(--mute)}
+.det li .tm{color:var(--mute);font-weight:500}
+.det li.hi .tm{color:var(--ink)}
+.livebox{margin:14px 0 12px;padding:10px 12px;border-radius:var(--r-sm);background:var(--surface);border:1px solid var(--line);font-size:14px;line-height:1.45}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:7px;vertical-align:1px;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.go{display:flex;align-items:center;justify-content:center;width:100%;height:44px;border:0;border-radius:var(--r-sm);background:var(--accent);color:var(--accent-ink);font:600 15px var(--font);cursor:pointer;text-decoration:none}
+.go:hover{filter:brightness(1.1)}
+.go.alt{background:var(--surface);color:var(--ink);border:1px solid var(--line-2);filter:none}
+.go.alt:hover{border-color:var(--mute)}
+.det .hint a{color:inherit}
+
+/* ---------- Routes ---------- */
+#routes{display:flex;flex-direction:column;gap:0}
+.route{background:var(--surface);border:1px solid var(--line);overflow:hidden}
+.route+.route{border-top:0}
+#routes>.route:first-child,h3.grp+p.grp+.route{border-radius:var(--r) var(--r) 0 0}
+.route:last-child,.route:has(+h3.grp){border-radius:0 0 var(--r) var(--r)}
+.route:first-child:last-child{border-radius:var(--r)}
+.route summary{list-style:none;cursor:pointer;padding:12px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;min-height:60px}
+.route summary:hover{background:var(--surface-2)}
+.route summary::-webkit-details-marker{display:none}
+.route .bar{width:4px;height:34px;border-radius:2px}
+.route h3{margin:0;font:600 15px/1.25 var(--font)}
+.route p{margin:2px 0 0;font-size:13px;color:var(--mute)}
+.tag{font:600 12px/1 var(--font);border-radius:999px;padding:5px 9px;white-space:nowrap}
+.tag.on{background:var(--ok-soft);color:var(--ok)}
+.tag.off{background:var(--surface-2);color:var(--mute)}
+.scroll{overflow-x:auto;border-top:1px solid var(--line)}
+table{border-collapse:collapse;font-size:13px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}
+th{font-weight:600;color:var(--mute);font-size:12px}
+th:first-child,td:first-child{position:sticky;left:0;background:var(--surface);max-width:150px;white-space:normal;font-weight:600;color:var(--ink)}
+.route h3 .city{font:600 11px var(--font);background:var(--surface-2);border:1px solid var(--line);border-radius:4px;padding:1px 6px;vertical-align:1px;color:var(--mute);margin-left:4px}
+h3.grp{margin:24px 2px 4px;font:650 16px var(--font)}
+p.grp{margin:0 2px 12px}
+
+/* ---------- Live map ---------- */
+#map{height:min(58vh,520px);border-radius:var(--r);border:1px solid var(--line);background:var(--surface-2);z-index:0}
+.sub{font:650 16px/1.2 var(--font);margin:20px 2px 10px}
+.busrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;width:100%;background:var(--surface);border:0;padding:12px 14px;font:15px var(--font);cursor:pointer;min-height:56px}
+.busrow:hover{background:var(--surface-2)}
+.busrow b{font-weight:600}
+.busrow.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.fol{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:var(--r);padding:12px 14px;margin-top:12px}
+.fol h3{margin:0 0 6px;font:650 15px var(--font)}
+.fol ol{margin:0 0 12px;padding-left:20px;font-size:14px}
+.fol button{background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-sm);padding:0 14px;height:36px;font:600 13px var(--font);cursor:pointer}
+.vb{width:32px;height:32px;border-radius:50%;background:var(--c);color:#fff;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);display:grid;place-items:center;font:700 11px/1 var(--font);position:relative}
+.vb .ar{position:absolute;inset:-8px;pointer-events:none}
+.vb .ar::before{content:"";position:absolute;left:50%;top:0;margin-left:-5px;border:5px solid transparent;border-bottom:7px solid var(--c);border-top:0}
+.vb.sel{outline:3px solid #f2b705;outline-offset:2px}
+.leaflet-popup-content{font:14px/1.4 var(--font)}
+.leaflet-container{font-family:var(--font)}
+.warn{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:var(--r-sm);padding:10px 12px;font-size:14px;margin-bottom:14px}
+@media (min-width:900px) and (min-height:700px){#map{height:min(calc(100vh - 220px),680px)}}
+@media (min-width:1100px){
+body:has(#p-live:not([hidden])) header .wrap,main.wrap:has(#p-live:not([hidden])){max-width:1180px}
+#p-live:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 360px;column-gap:24px;align-items:start}
+#p-live>*{grid-column:2}
+#p-live>#liveChips{grid-column:1/-1}
+#p-live>#map{grid-column:1;grid-row:2/span 6;height:min(calc(100vh - 32px),780px);min-height:460px;position:sticky;top:16px}
+#p-live>h2.sub{margin-top:0}
+}
+
+/* ---------- Place search ---------- */
+.srch{position:relative}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 10px 30px rgba(0,0,0,.14);overflow:hidden}
+.sug[hidden]{display:none}
+.sug button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 14px;font:600 15px var(--font);cursor:pointer;min-height:48px}
+.sug button:last-of-type{border-bottom:0}
+.sug button span{display:block;font-weight:400;font-size:13px;color:var(--mute);margin-top:1px}
+.sug button:hover,.sug button:focus-visible{background:var(--surface-2)}
+.sug p{padding:10px 14px;margin:0;font-size:13px;color:var(--mute)}
+.sug button em{font:600 11px var(--font);font-style:normal;background:var(--accent-soft);color:var(--accent);border-radius:4px;padding:2px 6px;margin-left:6px;white-space:nowrap;vertical-align:1px}
+.sug button span.nr{color:var(--ink-2)}
+.sug .gattr{display:block;text-align:right;padding:6px 14px 8px;border-top:1px solid var(--line);font:500 12px Roboto,var(--font);color:var(--mute)}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin:16px 0 12px}
+.pcard h3{margin:0;font:650 17px/1.25 var(--font)}
+.pcard p{margin:6px 0 0;font-size:14px}
+.pcard .via{margin-top:3px}
+.opt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:10px}
+.opt.best{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.opt .ot{font:650 12px var(--font);color:var(--mute);margin-bottom:6px}
+.opt.best .ot{color:var(--accent)}
+.steps{margin:0;padding-left:20px;font-size:14px}
+.steps li{margin:6px 0}
+.steps .chip{margin-right:4px}
+.pcard .nob{margin-top:8px;font-weight:600;color:var(--soon)}
+.tlist{list-style:none;margin:0;padding:0}
+.tlist li{padding:10px 0;border-top:1px solid var(--line)}
+.tlist li:first-child{border-top:0;padding-top:2px}
+.tlist li.on .tl1 b{color:var(--accent)}
+.tl1{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:14px}
+.tl1 .dur{color:var(--mute);font-size:13px;white-space:nowrap}
+.tl2{margin-top:4px;font-size:13px;color:var(--mute);line-height:1.8}
+.tl2 .chip{height:20px;font-size:11px;padding:0 6px}
+.tl3{margin-top:2px;font-size:13px;color:var(--mute)}
+.opt .ab2{margin-top:10px;background:none;border:0;padding:0;font:600 14px var(--font);color:var(--accent);cursor:pointer;min-height:32px}
+.plinks{display:grid;gap:8px;margin:14px 0 4px}
+#pmap{height:min(50vh,420px);border-radius:var(--r);border:1px solid var(--line);background:var(--surface-2);z-index:0;margin-top:12px}
+#pmap[hidden]{display:none}
+.ppin{width:22px;height:22px;background:#f2b705;border:3px solid #002856;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.mepin{width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px rgba(26,115,232,.35)}
+
+/* ---------- Footer ---------- */
+.src{font-size:12.5px;color:var(--mute);padding:24px 16px 40px;line-height:1.55}
+.src p{margin:0 0 10px;max-width:62ch}
+.fbx{margin:0 0 20px}
+.fb{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:var(--r-sm);background:var(--surface);border:1px solid var(--line-2);color:var(--ink);font:600 14px var(--font);cursor:pointer;list-style:none}
+.fb:hover{border-color:var(--mute)}
+.fb::-webkit-details-marker{display:none}
+.fb svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fbx[open] .fb{margin-bottom:12px}
+.fbx iframe{display:block;width:100%;height:620px;border:1px solid var(--line);border-radius:var(--r);background:#fff}
+.links{display:flex;flex-wrap:wrap;gap:6px 16px}
+
+/* ---------- Embed mode ---------- */
+.embed body{padding-bottom:0}
+.embed header .wrap{padding-top:10px}.embed header .top,.embed footer{display:none}
+.embed nav{position:static;display:flex;gap:20px;background:none;border:0;padding:0;margin-top:4px}
+.embed nav button{flex-direction:row;height:40px;padding:0;gap:6px;font-size:13px;border-bottom:2px solid transparent}
+.embed nav svg{width:16px;height:16px}
+.embed nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.onetab header nav{display:none}.onetab header .wrap{padding-bottom:6px}
+#embedCredit{display:none;text-align:center;font-size:13px;margin:4px 0 14px}.embed #embedCredit{display:block}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script src="embed.js"></script>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <div class="brand"><img src="icon.svg" alt=""><h1>Merced <span>Next Bus</span></h1></div>
+    <div class="clock" id="clock">--:--</div>
+  </div>
+  <p class="svc" id="svc">Loading today's service…</p>
+  <nav role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-stop" aria-selected="true" data-p="p-stop"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Next Bus</button>
+    <button role="tab" id="tab-ab" aria-selected="false" data-p="p-ab"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.3"/><circle cx="18" cy="18" r="2.3"/><path d="M8.3 6H15a3.5 3.5 0 0 1 0 7H9a3.5 3.5 0 0 0 0 7h6.7"/></svg>A to B</button>
+    <button role="tab" id="tab-place" aria-selected="false" data-p="p-place"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>Places</button>
+    <button role="tab" id="tab-live" aria-selected="false" data-p="p-live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5z"/><path d="M9 4.5v13M15 6.5v13"/></svg>Live Map</button>
+    <button role="tab" id="tab-routes" aria-selected="false" data-p="p-routes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg>Routes</button>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <div class="datebox">
+    <div><label for="day">Day</label><input type="date" id="day"></div>
+    <button class="today" id="todayBtn" type="button">Today</button>
+  </div>
+  <div id="warn"></div>
+
+  <section class="panel" id="p-stop">
+    <div class="field"><label for="stop">Stop</label><select id="stop"></select></div>
+    <div class="list" id="deps"></div>
+    <button class="more" id="moreDeps" type="button" hidden>Show the rest of the day</button>
+  </section>
+
+  <section class="panel" id="p-ab" hidden>
+    <div class="chips" id="presets"></div>
+    <div class="ab">
+      <div><label for="from">From</label><select id="from"></select></div>
+      <button class="swap" id="swap" type="button" aria-label="Swap from and to"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg></button>
+      <div class="full"><label for="to">To</label><select id="to"></select></div>
+    </div>
+    <div class="list" id="trips"></div>
+    <button class="more" id="moreTrips" type="button" hidden>Show the rest of the day</button>
+    <p class="hint">Times are from the printed timetables, which list departure times. Buses can run a few minutes off, so check the live map when it's close.</p>
+  </section>
+
+  <section class="panel" id="p-place" hidden>
+    <label for="pq">Where to?</label>
+    <div class="srch">
+      <input id="pq" type="search" placeholder="A place or address in Merced" autocomplete="off" enterkeyhint="search" aria-controls="psug">
+      <div class="sug" id="psug" role="listbox" hidden></div>
+    </div>
+    <label for="pfrom" style="margin-top:14px">Leaving from</label>
+    <select id="pfrom"></select>
+    <div id="pres"></div>
+    <div id="pmap" hidden></div>
+    <p class="hint">Search for any place, and this shows the closest bus stops, every bus or pair of buses that gets you there, and the walk from the stop. Bus times are from the printed timetables and The Bus's schedule.</p>
+  </section>
+
+  <section class="panel" id="p-live" hidden>
+    <div class="chips" id="liveChips"></div>
+    <div id="map"></div>
+    <p class="hint" id="liveMsg">Loading live buses…</p>
+    <div id="follow"></div>
+    <h2 class="sub">Buses out now</h2>
+    <div class="list" id="buses"></div>
+    <p class="hint">Tap a bus to follow it. Tap a stop on the map to see live arrival estimates there. Positions refresh every 15 seconds.</p>
+  </section>
+
+  <section class="panel" id="p-routes" hidden>
+    <div id="routes"></div>
+  </section>
+</main>
+<p id="embedCredit"><a href="https://mercednextbus.com/" target="_blank" rel="noopener">Open the full Merced Next Bus page ↗</a></p>
+
+<footer class="src wrap">
+  <details class="fbx">
+    <summary class="fb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Send feedback</summary>
+    <p>Spotted a wrong time or have an idea? No account needed, and only the page's maker sees what you send.</p>
+    <iframe src="https://docs.google.com/forms/d/e/1FAIpQLScd-K-VOXBlSQ9EBclHcCKoFQDbvV3F4uxSyXLEFkkdUhxJSg/viewform?embedded=true" loading="lazy" title="Feedback form">Loading…</iframe>
+    <p><a href="https://docs.google.com/forms/d/e/1FAIpQLScd-K-VOXBlSQ9EBclHcCKoFQDbvV3F4uxSyXLEFkkdUhxJSg/viewform" target="_blank" rel="noopener">Open the form in a new tab</a></p>
+  </details>
+  <p>Timetables copied from UC Merced TAPS route pages on Dec 17, 2026 (Bobcat Express, C-1, C-2, E-1, E-2, FastCat, FastCat 2, G Line, Yosemite Express). Break days follow the TAPS Fall Finals and Winter Break 2026-2027 calendar. Times are not live.</p>
+  <p>Live bus positions and arrival estimates come from the CatTracks live tracker's public map feed, the same data its map uses. It isn't an official API, so it could change without notice.</p>
+  <p id="placesNote">Place search looks first in a list of Merced restaurants, shops and other places from the Overture Maps Foundation places data, then in Photon by komoot, or OpenStreetMap's Nominatim search when Photon is busy, both with OpenStreetMap data, and walking routes come from the OpenStreetMap routing service run by FOSSGIS. If you choose My current location, your location is sent only to that routing service.</p>
+  <p>Route UC and the Merced city M routes (M1 to M7) are Merced County Transit's routes, called The Bus, not CatTracks. Their times come from The Bus's public schedule feed (GTFS) and are rebuilt every week. Only the timed stops are listed, and they aren't on the live map. Route UC follows the TAPS break calendar.</p>
+  <p>Not included: the Resident Special that runs on some break days, because TAPS hasn't posted its times for this break.</p>
+  <p>Visits are counted with GoatCounter, which sets no cookies and doesn't track you across sites.</p>
+  <p>A student-made page. It is not affiliated with or endorsed by UC Merced or TAPS.</p>
+  <p class="links"><a href="https://taps.ucmerced.edu/transportation/cattracks-and-route-uc/routes">TAPS routes and break calendar</a><a href="https://ucm-taps.github.io/cattracks_schedules/">All schedules</a><a href="https://cattracks.ridesystems.net/routes">Live tracker</a></p>
+</footer>
+
+<script src="places-key.js"></script>
+<script src="preview/app.js"></script>
+</body>
+</html>
