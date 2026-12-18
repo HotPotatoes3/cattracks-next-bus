@@ -836,7 +836,7 @@ async function plan(){
     if(me)L.marker([me.lat,me.lng],{icon:L.divIcon({className:"",html:'<div class="mepin"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).bindPopup("You are here").addTo(player);
     if(best&&me)L.circleMarker([best.o.lat,best.o.lng],{radius:8,color:"#002856",weight:2,fillColor:"#f2b705",fillOpacity:1}).bindPopup(`<b>${esc(best.o.name)}</b><div>Get on here</div>`).addTo(player);
     const pts=[[P.lat,P.lng],[focusC.lat,focusC.lng]];if(me)pts.push([me.lat,me.lng]);
-    pmap.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:17});
+    pmap.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:16});
     setTimeout(()=>pmap.invalidateSize(),60);
     // Real walking routes
     const legs=[[focusC,P,`[data-wk="${focusC.addr}"]`]];if(best&&me)legs.push([me,best.o,`[data-ws="${best.o.addr}"]`]);
