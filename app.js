@@ -677,9 +677,9 @@ async function plan(){
   const my=++planN;
   $("pres").innerHTML=`<div class="livebox"><span class="dot"></span>Finding the closest stops to ${esc(P.name)}…</div>`;
   let stops,me=null;
-  try{stops=await stopsGeo()}catch(e){if(my===planN)$("pres").innerHTML=`<div class="empty">Couldn't load the bus stop locations from the live tracker right now. Try again in a moment.</div>${gLinks(null,P)}`;return}
+  try{stops=await stopsGeo()}catch(e){if(my===planN){$("pmap").hidden=true;$("pres").innerHTML=`<div class="empty">Couldn't load the bus stop locations from the live tracker right now. Try again in a moment.</div>${gLinks(null,P)}`}return}
   if(st.pfrom!=="ME"&&!S[st.pfrom])st.pfrom="UTC";
-  if(st.pfrom==="ME"){try{me=await myLoc()}catch(e){if(my===planN)$("pres").innerHTML=`<div class="empty">Couldn't get your location. Allow location for this page, or pick a stop under Leaving from.</div>`;return}}
+  if(st.pfrom==="ME"){try{me=await myLoc()}catch(e){if(my===planN){$("pmap").hidden=true;$("pres").innerHTML=`<div class="empty">Couldn't get your location. Allow location for this page, or pick a stop under Leaving from.</div>`}return}}
   if(my!==planN)return;
   const {date:today,min:now}=laNow(),day=st.day||today,isToday=day===today,sv=service(day),start=isToday?now:-1;
   const coded=stops.filter(s=>s.code);
