@@ -3,7 +3,7 @@ name: Update data files
 on:
   push:
     branches: [main]
-    paths: [index.html, tools/build-data.mjs, .github/workflows/data.yml]
+    paths: [index.html, tools/build-data.mjs, tools/build-places.py, .github/workflows/data.yml]
   schedule:
     - cron: "17 13 * * 1"
   workflow_dispatch:
@@ -20,6 +20,11 @@ jobs:
         with:
           node-version: 20
       - run: node tools/build-data.mjs
+      - name: Places list
+        continue-on-error: true
+        run: |
+          pip install --quiet duckdb
+          python tools/build-places.py
       - name: Commit changed files
         run: |
           git add data

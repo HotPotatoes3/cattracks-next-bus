@@ -4,6 +4,7 @@ A phone-friendly UC Merced CatTracks bus page: next departures from any stop, tr
 
 - Timetables: copied from UC Merced TAPS route pages (Fall 2026) and the Fall Finals and Winter Break 2026-2027 service calendar.
 - Live data: the CatTracks live tracker's public map feed (cattracks.transloc.com). It isn't an official API and could change without notice.
+- Place search: Overture Maps Foundation places data, then Photon and Nominatim (OpenStreetMap).
 - Map tiles: OpenStreetMap contributors.
 
 It's a single static `index.html`, so it runs on GitHub Pages with no build step.
@@ -37,6 +38,8 @@ Served from GitHub Pages at fixed URLs, with no key needed:
 - `https://hotpotatoes3.github.io/cattracks-next-bus/data/routes.geojson`: a FeatureCollection of route LineStrings. Properties: `route`, `name`, `color`, `feedRouteId`.
 - `https://hotpotatoes3.github.io/cattracks-next-bus/data/timetables.json`: `stops` (code to name and routes), `routes` (id to name, color, days and `trips`, where each trip is a list of `{stop, time}` in 24-hour `HH:MM`, or `{stop, request: true}` for on-request stops), and `calendar` (date to the routes running that day, with notes).
 
-Coordinates are longitude, latitude (WGS84). The files are rebuilt by `tools/build-data.mjs` when `index.html` changes and once a week.
+- `https://hotpotatoes3.github.io/cattracks-next-bus/data/places.json`: named restaurants, shops and other places around Merced used by the Places search, from the [Overture Maps Foundation](https://overturemaps.org/) places data. Each place is `[name, lat, lng, category, address, confidence]`.
+
+In the GeoJSON files, coordinates are longitude, latitude (WGS84). The files are rebuilt by `tools/build-data.mjs` when `index.html` changes and once a week.
 
 Live bus positions come from the CatTracks live tracker's map feed (cattracks.transloc.com), which is unofficial and may change or stop without notice. Stop locations and route lines in the GeoJSON come from that same feed.

@@ -231,7 +231,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
   </details>
   <p>Timetables copied from UC Merced TAPS route pages on Dec 17, 2026 (Bobcat Express, C-1, C-2, E-1, E-2, FastCat, FastCat 2, G Line, Yosemite Express). Break days follow the TAPS Fall Finals and Winter Break 2026-2027 calendar. Times are not live.</p>
   <p>Live bus positions and arrival estimates come from the CatTracks live tracker's public map feed, the same data its map uses. It isn't an official API, so it could change without notice.</p>
-  <p>Place search uses Photon by komoot, or OpenStreetMap's Nominatim search when Photon is busy, both with OpenStreetMap data, and walking routes come from the OpenStreetMap routing service run by FOSSGIS. If you choose My current location, your location is sent only to that routing service.</p>
+  <p>Place search looks first in a list of Merced restaurants, shops and other places from the Overture Maps Foundation places data, then in Photon by komoot, or OpenStreetMap's Nominatim search when Photon is busy, both with OpenStreetMap data, and walking routes come from the OpenStreetMap routing service run by FOSSGIS. If you choose My current location, your location is sent only to that routing service.</p>
   <p>Not included yet: Route UC and the Merced city M routes, and the Resident Special that runs on some break days.</p>
   <p>A student-made page. It is not affiliated with or endorsed by UC Merced or TAPS.</p>
   <p><a href="https://taps.ucmerced.edu/transportation/cattracks-and-route-uc/routes">TAPS routes and break calendar</a> · <a href="https://ucm-taps.github.io/cattracks_schedules/">All schedules</a> · <a href="https://cattracks.ridesystems.net/routes">Live tracker</a></p>
@@ -750,19 +750,46 @@ async function localStops(q){
   for(const s of g){if(!s.code||seen.has(s.code))continue;const n=S[s.code].toLowerCase();if(words.every(w=>n.includes(w))){seen.add(s.code);out.push({name:S[s.code],sub:"CatTracks bus stop",lat:s.lat,lng:s.lng})}if(out.length>=3)break}
   return out;
 }
+let placeList=null,placeLoad=null;
+const norm=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/&/g," and ").replace(/['\u2019.]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+function loadPlaces(){
+  if(!placeLoad)placeLoad=fetch("data/places.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
+    placeList=(d.places||[]).map(([name,lat,lng,cat,addr,conf])=>{const n=norm(name);return {name,lat,lng,cat,addr,conf:conf||0,n,w:n.split(" "),c:n.replace(/ /g,"")}});return placeList})
+    .catch(e=>{placeLoad=null;throw e});
+  return placeLoad;
+}
+async function localPlaces(q){
+  let list;try{list=await loadPlaces()}catch(e){return []}
+  const nq=norm(q);if(nq.length<2)return [];const qw=nq.split(" "),qc=nq.replace(/ /g,""),ctr={lat:37.322,lng:-120.47};
+  const hits=[];
+  for(const p of list){let sc=0;
+    if(p.n===nq)sc=100;else if(p.n.startsWith(nq+" "))sc=85;
+    else if(qw.every(w=>p.w.some(x=>x.startsWith(w))))sc=p.w[0].startsWith(qw[0])?70:60;
+    else if(qc.length>=4&&p.c.includes(qc))sc=40;
+    if(sc&&sc<100&&qw.every(w=>p.w.includes(w)))sc+=15;
+    if(sc)hits.push([sc+p.conf*10-Math.min(hav(ctr,p)/2000,8),p])}
+  hits.sort((a,b)=>b[0]-a[0]);
+  const out=[];for(const [,p] of hits){if(out.some(o=>o.name===p.name&&hav(o,p)<150))continue;
+    const sub=[p.cat?p.cat[0].toUpperCase()+p.cat.slice(1):"",p.addr].filter(Boolean).join(" \u00b7 ");
+    out.push({name:p.name,sub:sub||"Merced",lat:p.lat,lng:p.lng});if(out.length>=5)break}
+  return out;
+}
 function showSug(msg){const b=$("psug");
   if(!sugs.length&&!msg){b.hidden=true;b.innerHTML="";return}
   b.hidden=false;b.innerHTML=sugs.map((p,i)=>`<button type="button" role="option" data-i="${i}">${esc(p.name)}${p.sub?`<span>${esc(p.sub)}</span>`:""}</button>`).join("")+(msg?`<p>${esc(msg)}</p>`:"")}
 async function runSearch(q,pickFirst){
-  const local=await localStops(q);let remote=[],failed=false;
+  const [stopHits,placeHits]=await Promise.all([localStops(q),localPlaces(q)]);
+  const local=[...stopHits.slice(0,placeHits.length?2:3),...placeHits];let remote=[],failed=false;
   try{remote=await searchPlaces(q)}catch(err){if(err.name==="AbortError")return;failed=true}
   if(failed&&pickFirst){try{remote=await searchNomi(q);failed=false}catch(e){}}
   if($("pq").value.trim()!==q)return;
-  sugs=[...local,...remote];
+  remote=remote.filter(r=>!local.some(l=>hav(l,r)<150&&(norm(l.name)===norm(r.name)||norm(r.name).includes(norm(l.name))||norm(l.name).includes(norm(r.name)))));
+  if(local.length&&failed)failed=false;
+  sugs=[...local,...remote].slice(0,8);
   if(pickFirst&&sugs[0]){pick(sugs[0]);return}
   showSug(failed?(pickFirst?"Place search isn't responding right now. Try again in a moment.":"Press Enter or Search on your keyboard to look this up."):sugs.length?null:"No matches around Merced. Try a street address or another name.");
 }
-$("pq").addEventListener("focus",()=>{stopsGeo().catch(()=>{})},{once:true});
+$("pq").addEventListener("focus",()=>{stopsGeo().catch(()=>{});loadPlaces().catch(()=>{})},{once:true});
 $("pq").addEventListener("input",e=>{clearTimeout(sugT);const q=e.target.value.trim();if(q.length<3){sugs=[];showSug();return}sugT=setTimeout(()=>runSearch(q,false),350)});
 $("pq").addEventListener("keydown",e=>{if(e.key==="Escape"){sugs=[];showSug();return}if(e.key!=="Enter")return;e.preventDefault();clearTimeout(sugT);const q=e.target.value.trim();if(q.length>=2)runSearch(q,true)});
 $("psug").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)pick(sugs[+b.dataset.i])});
