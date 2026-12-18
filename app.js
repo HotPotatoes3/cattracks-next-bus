@@ -866,7 +866,7 @@ async function plan(){
   const nd=near.find(s=>s.code&&(oSet.has(s.code)||(reach[s.code]&&[...reach[s.code]].some(id=>serves(s,id)))))||null;
   const stopLine=(s,lead)=>`<p>${lead}: <b>${esc(s.name)}</b>, ${s.w.est?"about ":""}<span data-wk="${s.addr}" data-f="card">${walkTxt(s.w,"card")}</span>.</p>`;
   let why="";
-  if(nd!==n0&&sv.ids.length){let any=false,later=false;
+  if((!nd||nd.code!==n0.code)&&sv.ids.length){let any=false,later=false;
     if(n0.code)for(const id of sv.ids)for(const bl of R[id].blocks)for(const e of bl){if(e.s!==n0.code||e.end)continue;any=true;if(e.t>=start)later=true}
     const near0=`${esc(n0.name)} is closer (${n0.w.est?"about ":""}${n0.w.min} min walk)`;
     if(!n0.code||!any)why=`${near0}, but it has no buses ${isToday?"today":"on "+wd}.`;
