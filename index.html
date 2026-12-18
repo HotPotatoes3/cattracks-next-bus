@@ -126,6 +126,12 @@ body:has(#p-live:not([hidden])) header .wrap,main.wrap:has(#p-live:not([hidden])
 .sug button span{display:block;font-weight:400;font-size:13px;color:var(--mute)}
 .sug button:hover,.sug button:focus-visible{background:var(--soft)}
 .sug p{padding:10px 12px;margin:0;font-size:14px;color:var(--mute)}
+.sug button em{font:700 12px Barlow,sans-serif;font-style:normal;background:#f2b705;color:#002856;border-radius:999px;padding:1px 8px;margin-left:4px;white-space:nowrap}
+.sug button.top{background:color-mix(in srgb,#f2b705 10%,transparent)}
+.sug button span.nr{color:var(--ink);opacity:.8}
+.route h3 .city{font:600 12px Barlow,sans-serif;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 8px;vertical-align:middle;color:var(--mute)}
+h3.grp{margin:18px 2px 4px;font:700 18px Barlow,sans-serif}
+p.grp{margin:0 2px 10px}
 .pcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:14px 0 10px}
 .pcard h3{margin:0;font:700 19px/1.2 Barlow,sans-serif}
 .pcard p{margin:6px 0 0}
@@ -232,7 +238,8 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
   <p>Timetables copied from UC Merced TAPS route pages on Dec 17, 2026 (Bobcat Express, C-1, C-2, E-1, E-2, FastCat, FastCat 2, G Line, Yosemite Express). Break days follow the TAPS Fall Finals and Winter Break 2026-2027 calendar. Times are not live.</p>
   <p>Live bus positions and arrival estimates come from the CatTracks live tracker's public map feed, the same data its map uses. It isn't an official API, so it could change without notice.</p>
   <p>Place search looks first in a list of Merced restaurants, shops and other places from the Overture Maps Foundation places data, then in Photon by komoot, or OpenStreetMap's Nominatim search when Photon is busy, both with OpenStreetMap data, and walking routes come from the OpenStreetMap routing service run by FOSSGIS. If you choose My current location, your location is sent only to that routing service.</p>
-  <p>Not included yet: Route UC and the Merced city M routes, and the Resident Special that runs on some break days.</p>
+  <p>Route UC and the Merced city M routes (M1 to M7) are Merced County Transit's routes, called The Bus, not CatTracks. Their times come from The Bus's public schedule feed (GTFS) and are rebuilt every week. Only the timed stops are listed, and they aren't on the live map. Route UC follows the TAPS break calendar.</p>
+  <p>Not included: the Resident Special that runs on some break days, because TAPS hasn't posted its times for this break.</p>
   <p>A student-made page. It is not affiliated with or endorsed by UC Merced or TAPS.</p>
   <p><a href="https://taps.ucmerced.edu/transportation/cattracks-and-route-uc/routes">TAPS routes and break calendar</a> · <a href="https://ucm-taps.github.io/cattracks_schedules/">All schedules</a> · <a href="https://cattracks.ridesystems.net/routes">Live tracker</a></p>
 </footer>
@@ -399,9 +406,9 @@ const dow=d=>{const [y,m,dd]=d.split("-").map(Number);return new Date(Date.UTC(y
 const nice=d=>{const [y,m,dd]=d.split("-").map(Number);return new Date(Date.UTC(y,m-1,dd)).toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric",timeZone:"UTC"})};
 const inRange=(d,a,b)=>d>=a&&d<=b;
 
-function service(d){
+function catSvc(d){
   const w=dow(d),wkend=w===0||w===6,reg=wkend?WEEKEND:WEEKDAY;
-  const RS="The Resident Special also runs (not in this app yet).";
+  const RS="The Resident Special also runs, but TAPS hasn't posted its times for this break, so it isn't shown here.";
   if(d==="2026-12-12")return{ids:WEEKDAY,msg:"Finals Saturday: weekday routes run."};
   if(d==="2026-12-13")return{ids:WEEKEND,msg:"E-1 and E-2 weekend service."};
   if(inRange(d,"2026-12-14","2026-12-18"))return{ids:WEEKDAY,msg:"Regular weekday service."};
@@ -418,18 +425,43 @@ function service(d){
   if(d>="2027-01-19")return{ids:reg,msg:(wkend?"Weekend service.":"Weekday service.")+" Spring 2027 starts Jan 19.",warn:"These are the Fall 2026 timetables. Spring 2027 times could change, so check TAPS once the semester starts."};
   return{ids:reg,msg:wkend?"Weekend service: E-1 and E-2.":"Regular weekday service."};
 }
+// Merced city buses (The Bus): Route UC and the M routes, loaded from data/thebus.json
+const CITY={ok:false,ids:[],svc:{},rt:{},stops:{}};
+function cityRun(d){
+  if(!CITY.ok)return [];
+  const k=d.replace(/-/g,""),w=(dow(d)+6)%7;
+  const on=sid=>{const v=CITY.svc[sid];if(!v||v.remove.includes(k))return false;return v.add.includes(k)||(k>=v.start&&k<=v.end&&v.days[w]==="1")};
+  // TAPS: no Route UC on Finals Saturday or from Dec 24 to Jan 1
+  const ucOff=d==="2026-12-12"||inRange(d,"2026-12-24","2027-01-01");
+  return CITY.ids.filter(id=>on(R[id].sid)&&!(R[id].uc&&ucOff));
+}
+function service(d){
+  const c=catSvc(d),city=cityRun(d);
+  if(!CITY.ok)return c;
+  const uc=city.some(id=>R[id].uc),m=city.some(id=>!R[id].uc),names=[uc&&"Route UC",m&&"the M routes"].filter(Boolean).join(" and ");
+  let msg=c.msg;
+  if(city.length)msg+=c.ids.length?` City buses run too: ${names}.`:` Merced city buses still run: ${names}.`;
+  if(inRange(d,"2026-12-24","2027-01-01"))msg+=" Route UC is off from Dec 24 to Jan 1.";
+  let warn=c.warn;
+  if(city.length&&(d==="2026-12-25"||d==="2027-01-01")){const h="The Bus's schedule feed lists normal city service today but doesn't mark holidays, so check with The Bus before you go.";warn=warn?warn+" "+h:h}
+  return{ids:[...c.ids,...city],msg,warn};
+}
 
 // Stop list: campus and Amtrak first, then A to Z
-const used=new Set();for(const id in R)for(const [s] of R[id].rows)used.add(s);
-const order=["UTC","AMT",...[...used].filter(s=>s!=="UTC"&&s!=="AMT").sort((a,b)=>S[a].localeCompare(S[b]))];
-const opts=order.map(s=>`<option value="${s}">${esc(S[s])}</option>`).join("");
+function stopOpts(){
+  const used=new Set(),cu=new Set(),o=s=>`<option value="${s}">${esc(S[s])}</option>`,by=(a,b)=>S[a].localeCompare(S[b]);
+  for(const id in R){if(R[id].city){for(const b of R[id].blocks)for(const e of b)cu.add(e.s)}else for(const [s] of R[id].rows)used.add(s)}
+  const order=["UTC","AMT",...[...used].filter(s=>s!=="UTC"&&s!=="AMT").sort(by)],city=[...cu].filter(s=>!used.has(s)).sort(by);
+  return order.map(o).join("")+(city.length?`<optgroup label="City bus stops (The Bus, not CatTracks)">${city.map(o).join("")}</optgroup>`:"");
+}
+const opts=stopOpts();
 $("stop").innerHTML=opts;$("from").innerHTML=opts;$("to").innerHTML=opts;
 
 let st={tab:"p-stop",stop:"UTC",from:"UTC",to:"AMT",day:null,allDeps:false,allTrips:false};
 const EMBED=document.documentElement.classList.contains("embed");
 if(!EMBED)try{Object.assign(st,JSON.parse(localStorage.getItem("cattracks")||"{}"),{day:null,allDeps:false,allTrips:false})}catch(e){}
 {const q=new URLSearchParams(location.search),t={next:"p-stop",ab:"p-ab",places:"p-place",map:"p-live",routes:"p-routes"}[q.get("tab")];
-  if(t)st.tab=t;for(const k of ["stop","from","to"]){const v=(q.get(k)||"").toUpperCase();if(S[v])st[k]=v}}
+  if(t)st.tab=t;for(const k of ["stop","from","to"]){const v=(q.get(k)||"").toUpperCase();if(S[v])st[k]=v;else if(/^B[A-Z0-9]+$/.test(v))st[k]=v}}
 const save=()=>{if(EMBED)return;try{localStorage.setItem("cattracks",JSON.stringify({tab:st.tab,stop:st.stop,from:st.from,to:st.to,pfrom:st.pfrom,place:st.place}))}catch(e){}};
 
 const presets=[["UTC","AMT","Campus to Amtrak"],["AMT","UTC","Amtrak to campus"],["UTC","RST","Campus to R St. Village"],["RST","UTC","R St. Village to campus"],["UTC","MAL","Campus to Merced Mall"]];
@@ -461,15 +493,15 @@ function render(){
   // From a stop
   const deps=[];
   for(const id of sv.ids)R[id].blocks.forEach((b,bi)=>{for(let p=0;p<b.length-1;p++){
-    const e=b[p];if(e.s!==st.stop||e.req)continue;
-    const rest=b.slice(p+1).filter(x=>!x.req),next=rest.slice(0,3).map(x=>S[x.s]);
+    const e=b[p];if(e.s!==st.stop||e.req||e.end)continue;
+    const rest=b.slice(p+1).filter(x=>!x.req&&!x.end),next=rest.slice(0,3).map(x=>S[x.s]);
     if(!next.length)continue;
     deps.push({id,t:e.t,next,more:rest.length>3,bi,p,k:`d|${id}|${bi}|${p}`});
   }});
   deps.sort((a,b)=>a.t-b.t);
   const up=deps.filter(d=>d.t>=cut),showD=st.allDeps?up:up.slice(0,8);
   let h="";
-  if(!sv.ids.length)h=`<div class="empty">No CatTracks buses run on this day.</div>`;
+  if(!sv.ids.length)h=`<div class="empty">No buses run on this day.</div>`;
   else if(!deps.length)h=`<div class="empty">None of today's routes pick up at ${esc(S[st.stop])}. Try the A to B tab or another stop.</div>`;
   else if(!up.length)h=`<div class="empty">No more buses from here ${isToday?"today":"on this day"}. The last one left at ${fmtPlain(deps[deps.length-1].t)}.</div>`;
   else h=showD.map(d=>`<button type="button" class="dep tap" data-k="${d.k}" aria-expanded="${st.open===d.k}"><div class="t">${fmt(d.t)}</div><div>${chip(d.id)}<div class="via">to <b>${esc(d.next[0])}</b>${d.next.length>1?", then "+esc(d.next.slice(1).join(", ")):""}${d.more?"…":""}</div></div>${cd(d.t,now,isToday)}</button>${st.open===d.k?detail(d.id,d.bi,d.p,null,isToday,now):""}`).join("");
@@ -480,7 +512,7 @@ function render(){
   // A to B
   const trips=[];
   if(st.from!==st.to)for(const id of sv.ids)R[id].blocks.forEach((b,bi)=>{for(let p=0;p<b.length-1;p++){
-    const e=b[p];if(e.s!==st.from||e.req)continue;
+    const e=b[p];if(e.s!==st.from||e.req||e.end)continue;
     for(let q=p+1;q<b.length;q++){
       if(b[q].t-e.t>120)break;
       if(b[q].s===st.to){trips.push({id,dep:e.t,arr:b[q].t,req:b[q].req,stops:q-p,bi,p,q,k:`t|${id}|${bi}|${p}|${q}`});break}
@@ -490,20 +522,33 @@ function render(){
   const upT=trips.filter(t=>t.dep>=cut),showT=st.allTrips?upT:upT.slice(0,8);
   let k="";
   if(st.from===st.to)k=`<div class="empty">Pick two different stops.</div>`;
-  else if(!sv.ids.length)k=`<div class="empty">No CatTracks buses run on this day.</div>`;
-  else if(!trips.length)k=`<div class="empty">No single bus goes from ${esc(S[st.from])} to ${esc(S[st.to])} on this day. You may need to change buses at UTC.</div>`;
+  else if(!sv.ids.length)k=`<div class="empty">No buses run on this day.</div>`;
+  else if(!trips.length)k=`<div class="empty">No single bus goes from ${esc(S[st.from])} to ${esc(S[st.to])} on this day. You may need to change buses, for example at UTC or Merced Transpo.</div>`;
   else if(!upT.length)k=`<div class="empty">No more direct buses ${isToday?"today":"on this day"}. The last one left at ${fmtPlain(trips[trips.length-1].dep)}.</div>`;
   else k=showT.map(t=>`<button type="button" class="dep tap" data-k="${t.k}" aria-expanded="${st.open===t.k}"><div class="t">${fmt(t.dep)}</div><div>${chip(t.id)}<div class="via">arrives <b>${t.req?"on request":fmtPlain(t.arr)}</b>${t.req?"":" · "+(t.arr-t.dep)+" min"}, ${t.stops} stop${t.stops>1?"s":""}</div></div>${cd(t.dep,now,isToday)}</button>${st.open===t.k?detail(t.id,t.bi,t.p,t.q,isToday,now):""}`).join("");
   $("trips").innerHTML=k;
   $("moreTrips").hidden=st.allTrips||upT.length<=8;
 
   // Routes
-  $("routes").innerHTML=Object.keys(R).map(id=>{
+  $("routes").innerHTML=Object.keys(R).filter(id=>!R[id].city).map(id=>{
     const r=R[id],on=sv.ids.includes(id),c=r.cols;
     const first=Math.min(...c.map(x=>x[0].t)),lastT=Math.max(...c.flatMap(x=>x.filter(e=>!e.req).map(e=>e.t)));
     const head=`<tr><th>Stop</th>${c.map((_,i)=>`<th>${i+1}</th>`).join("")}</tr>`;
     const body=r.rows.map(([s],ri)=>`<tr><td>${esc(S[s])}</td>${c.map(col=>{const e=col.find(x=>x.row===ri);return `<td>${e?(e.req?"req":fmtPlain(e.t)):""}</td>`}).join("")}</tr>`).join("");
     return `<details class="route"><summary><span class="bar" style="background:${r.color}"></span><div><h3>${esc(r.name)}</h3><p>${esc(r.days)}, ${fmtPlain(first)} to ${fmtPlain(lastT)}</p></div><span class="tag ${on?"on":"off"}">${on?"Running":"Not running"}</span></summary><div class="scroll"><table>${head}${body}</table></div><p class="hint" style="padding:0 12px 12px">req = drop-off on request only. <a href="${r.url}">Official timetable ↗</a></p></details>`;
+  }).join("")+cityRoutes(sv);
+}
+const DAYS={"1111100":"Mon to Fri","0000011":"Sat and Sun","0000010":"Sat","0000001":"Sun","1111111":"Every day","1111110":"Mon to Sat"};
+function cityRoutes(sv){
+  const list=CITY.list||[];if(!list.length)return "";
+  return `<h3 class="grp">Merced city buses (The Bus)</h3><p class="hint grp">These are Merced County Transit routes, not CatTracks. TAPS says they're free with your Cat Card. Times are from The Bus's published schedule and show only the main timed stops. Live tracking isn't available for them here.</p>`+list.map(rt=>{
+    const on=sv.ids.some(id=>R[id].city&&R[id].rid===rt.id);
+    const spans=rt.tables.map(tb=>tb.label).filter((v,i,a)=>a.indexOf(v)===i);
+    const tables=rt.tables.map(tb=>{
+      const head=`<tr><th>Stop</th>${tb.cols.map((_,i)=>`<th>${i+1}</th>`).join("")}</tr>`;
+      const body=tb.rows.map((s,ri)=>`<tr><td>${esc(S[s])}</td>${tb.cols.map(col=>{const e=col.find(x=>x.row===ri);return `<td>${e?fmtPlain(e.t):""}</td>`}).join("")}</tr>`).join("");
+      return `<p class="hint" style="padding:10px 12px 0"><b>${esc(tb.label)}</b>, to ${esc(S[tb.rows[tb.rows.length-1]])}</p><div class="scroll"><table>${head}${body}</table></div>`}).join("");
+    return `<details class="route"><summary><span class="bar" style="background:${rt.color}"></span><div><h3>${esc(rt.title)} <span class="city">city bus</span></h3><p>${esc(rt.long)} · ${esc(spans.join(", "))}</p></div><span class="tag ${on?"on":"off"}">${on?"Running":"Not running"}</span></summary>${tables}<p class="hint" style="padding:0 12px 12px">From The Bus's schedule feed. <a href="https://taps.ucmerced.edu/transportation/cattracks-and-route-uc/routes">Route UC and city routes on TAPS ↗</a></p></details>`;
   }).join("");
 }
 
@@ -518,7 +563,10 @@ function detail(id,bi,p,q,isToday,now){
   const r=R[id],b=r.blocks[bi];
   let end=q??b.length-1;
   if(q==null)for(let j=p+1;j<b.length;j++)if(b[j].s===b[p].s){end=j;break}
-  const items=b.slice(p,end+1).map((e,i)=>{const j=p+i,hi=j===p||j===q,dim=false;return `<li class="${hi?"hi":dim?"dim":""}"><span class="tm">${e.req?"req":fmtPlain(e.t).replace(" ","&nbsp;")}</span><span>${esc(S[e.s])}${j===p?" (you get on)":j===q?" (you get off)":""}</span></li>`}).join("");
+  const items=b.slice(p,end+1).map((e,i)=>{const j=p+i,hi=j===p||j===q,dim=false;return `<li class="${hi?"hi":dim?"dim":""}"><span class="tm">${e.req?"req":fmtPlain(e.t).replace(" ","&nbsp;")}</span><span>${esc(S[e.s])}${j===p?" (you get on)":j===q?" (you get off)":e.end?" (bus waits here)":""}</span></li>`}).join("");
+  if(r.city){openInfo={id,stop:b[p].s,t:b[p].t,isToday,city:true};
+    const more=end<b.length-1?(q==null?`After that it starts another loop.`:`After ${esc(S[b[q].s])} it keeps going.`):`The bus ends its run here.`;
+    return `<div class="det" style="--rc:${r.color}"><h4>${esc(r.name)} · ${esc(r.days)}</h4><ol>${items}</ol><p class="hint">${more}</p><div class="livebox">This is a Merced city bus (The Bus), not CatTracks, so it isn't on the live map. Times are from The Bus's published schedule, and stops between the timed ones aren't listed.</div><p class="hint"><a href="${r.url}">Route UC and city routes on TAPS ↗</a></p></div>`}
   const stop=b[p].s,mins=b[p].t-now;
   openInfo={id,stop,t:b[p].t,isToday};
   let live;
@@ -555,7 +603,7 @@ async function routeData(){
   }
 }
 async function refreshDet(){
-  if(!openInfo||!openInfo.isToday||document.hidden||detBusy)return;
+  if(!openInfo||!openInfo.isToday||openInfo.city||document.hidden||detBusy)return;
   if(openInfo.t-laNow().min<-5)return;
   detBusy=true;
   try{
@@ -713,7 +761,7 @@ const syncLive=()=>{if(st.tab==="p-live")startLive();else stopLive();if(st.tab==
 const PH="https://photon.komoot.io/api/",OSRM="https://routing.openstreetmap.de/routed-foot/",FOOT=OSRM+"route/v1/driving/";
 const CODE={};for(const c in ADDR)for(const a of ADDR[c])CODE[a]=c;
 let pmap=null,player=null,stopGeo=null,sugs=[],sugAbort=null,sugT=null,planN=0;const walkCache={},tableCache={};
-if(!st.pfrom||(st.pfrom!=="ME"&&!S[st.pfrom]))st.pfrom="UTC";
+if(!st.pfrom||(st.pfrom!=="ME"&&!S[st.pfrom]&&!/^B[A-Z0-9]+$/.test(st.pfrom)))st.pfrom="UTC";
 $("pfrom").innerHTML=`<option value="ME">My current location</option>`+opts;$("pfrom").value=st.pfrom;
 if(st.place&&st.place.name)$("pq").value=st.place.name;else st.place=null;
 const hav=(a,b)=>{const r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng)*r,x=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
@@ -727,6 +775,7 @@ async function stopsGeo(){
   for(const r of rawRoutes||[]){if(r.IsVisibleOnMap===false)continue;
     for(const s of r.Stops||[]){if(/buffer/i.test(s.Name||s.Description||"")||seen[s.AddressID]||!s.Latitude)continue;
       const code=CODE[s.AddressID]||null;seen[s.AddressID]={addr:s.AddressID,name:code?S[code]:(s.Name||s.Description),lat:+s.Latitude,lng:+s.Longitude,code}}}
+  for(const c in CITY.stops){const x=CITY.stops[c];seen["c"+c]={addr:"c"+c,name:S[c],lat:x.lat,lng:x.lng,code:c,city:true}}
   stopGeo=Object.values(seen);if(!stopGeo.length)throw new Error("no stops");return stopGeo;
 }
 function plabel(f){const p=f.properties||{},street=[p.housenumber,p.street].filter(Boolean).join(" ");
@@ -747,7 +796,7 @@ async function localStops(q){
   let g;try{g=await stopsGeo()}catch(e){return []}
   const words=q.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>1);if(!words.length)return [];
   const out=[],seen=new Set();
-  for(const s of g){if(!s.code||seen.has(s.code))continue;const n=S[s.code].toLowerCase();if(words.every(w=>n.includes(w))){seen.add(s.code);out.push({name:S[s.code],sub:"CatTracks bus stop",lat:s.lat,lng:s.lng})}if(out.length>=3)break}
+  for(const s of g){if(!s.code||seen.has(s.code))continue;const n=S[s.code].toLowerCase();if(words.every(w=>n.includes(w))){seen.add(s.code);out.push({name:S[s.code],sub:s.city?"City bus stop (The Bus)":"CatTracks bus stop",lat:s.lat,lng:s.lng})}if(out.length>=3)break}
   return out;
 }
 let placeList=null,placeLoad=null;
@@ -774,11 +823,33 @@ async function localPlaces(q){
     out.push({name:p.name,sub:sub||"Merced",lat:p.lat,lng:p.lng});if(out.length>=5)break}
   return out;
 }
+// When several places share a name (like four Taco Bells), put the one that's easiest to reach by bus first
+async function rankSame(hits){
+  const groups={};hits.forEach((p,i)=>{const k=norm(p.name);(groups[k]||=[]).push(i)});
+  const multi=Object.values(groups).filter(g=>g.length>1);if(!multi.length)return hits;
+  let stops;try{stops=(await stopsGeo()).filter(s=>s.code)}catch(e){return hits}
+  const {date:today,min:now}=laNow(),day=st.day||today,sv=service(day),start=day===today?now:-1;
+  const from=st.pfrom&&st.pfrom!=="ME"&&S[st.pfrom]?st.pfrom:null,out=hits.slice();
+  for(const g of multi){
+    const sc=g.map(i=>{const p=hits[i],near=stops.map(s=>({s,d:hav(p,s)})).sort((a,b)=>a.d-b.d).slice(0,6);let best=null;
+      // Earliest arrival, with each walking minute counted as one and a half so a long walk only wins if it's really faster
+      if(from)for(const {s,d} of near){if(d>2000)break;const w=estWalk(d),t=s.code===from?{arr:Math.max(start,0)}:nextTrip(sv,from,s.code,start);if(!t)continue;const arr=t.arr+w,score=arr+w*0.5;if(!best||score<best.score)best={arr,score,s,w}}
+      return {p,n0:near[0],best,key:best?best.score:1e6+(near[0]?near[0].d:1e6)}});
+    sc.sort((a,b)=>a.key-b.key);
+    const bus=sc[0].best;
+    sc.forEach((x,j)=>{let near="";
+      if(x.best)near=`Bus stop: ${x.best.s.name}, ${x.best.w} min walk${start>=0?` · there by about ${fmtPlain(x.best.arr)}`:""}`;
+      else if(x.n0)near=x.n0.d>3000?`The nearest bus stop is ${dist(x.n0.d)} away`:(from?`No direct bus from ${S[from]}${start>=0?" for the rest of today":""} · nearest stop ${x.n0.s.name}`:`Bus stop: ${x.n0.s.name}`)+`, about ${estWalk(x.n0.d)} min walk`;
+      out[g[j]]={...x.p,tag:j===0?(bus?"Easiest by bus":"Closest to a bus stop"):"",near}});
+  }
+  return out;
+}
 function showSug(msg){const b=$("psug");
   if(!sugs.length&&!msg){b.hidden=true;b.innerHTML="";return}
-  b.hidden=false;b.innerHTML=sugs.map((p,i)=>`<button type="button" role="option" data-i="${i}">${esc(p.name)}${p.sub?`<span>${esc(p.sub)}</span>`:""}</button>`).join("")+(msg?`<p>${esc(msg)}</p>`:"")}
+  b.hidden=false;b.innerHTML=sugs.map((p,i)=>`<button type="button" role="option" data-i="${i}"${p.tag?' class="top"':""}>${esc(p.name)}${p.tag?` <em>${esc(p.tag)}</em>`:""}${p.sub?`<span>${esc(p.sub)}</span>`:""}${p.near?`<span class="nr">${esc(p.near)}</span>`:""}</button>`).join("")+(msg?`<p>${esc(msg)}</p>`:"")}
 async function runSearch(q,pickFirst){
-  const [stopHits,placeHits]=await Promise.all([localStops(q),localPlaces(q)]);
+  const [stopHits,placeHits0]=await Promise.all([localStops(q),localPlaces(q)]);
+  const placeHits=await rankSame(placeHits0);
   const local=[...stopHits.slice(0,placeHits.length?2:3),...placeHits];let remote=[],failed=false;
   try{remote=await searchPlaces(q)}catch(err){if(err.name==="AbortError")return;failed=true}
   if(failed&&pickFirst){try{remote=await searchNomi(q);failed=false}catch(e){}}
@@ -799,7 +870,7 @@ $("pfrom").addEventListener("change",e=>{st.pfrom=e.target.value;save();plan()})
 function myLoc(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error("none"));navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),rej,{enableHighAccuracy:true,timeout:12000,maximumAge:60000})})}
 function nextTrip(sv,from,to,after){
   let best=null;
-  for(const id of sv.ids)R[id].blocks.forEach((b,bi)=>{for(let p=0;p<b.length-1;p++){const e=b[p];if(e.s!==from||e.req||e.t<after)continue;
+  for(const id of sv.ids)R[id].blocks.forEach((b,bi)=>{for(let p=0;p<b.length-1;p++){const e=b[p];if(e.s!==from||e.req||e.end||e.t<after)continue;
     for(let q=p+1;q<b.length;q++){if(b[q].t-e.t>120)break;if(b[q].s===to){if(!best||b[q].t<best.arr||(b[q].t===best.arr&&e.t>best.dep))best={id,dep:e.t,arr:b[q].t,req:b[q].req};break}}}});
   return best;
 }
@@ -833,6 +904,7 @@ async function plan(){
   $("pres").innerHTML=`<div class="livebox"><span class="dot"></span>Finding the closest stops to ${esc(P.name)}…</div>`;
   let stops,me=null;
   try{stops=await stopsGeo()}catch(e){if(my===planN)$("pres").innerHTML=`<div class="empty">Couldn't load the bus stop locations from the live tracker right now. Try again in a moment.</div>${gLinks(null,P)}`;return}
+  if(st.pfrom!=="ME"&&!S[st.pfrom])st.pfrom="UTC";
   if(st.pfrom==="ME"){try{me=await myLoc()}catch(e){if(my===planN)$("pres").innerHTML=`<div class="empty">Couldn't get your location. Allow location for this page, or pick a stop under Leaving from.</div>`;return}}
   if(my!==planN)return;
   const {date:today,min:now}=laNow(),day=st.day||today,isToday=day===today,sv=service(day),start=isToday?now:-1;
@@ -862,11 +934,11 @@ async function plan(){
   let h=`<div class="pcard"><h3>${esc(P.name)}</h3>${P.sub?`<div class="via">${esc(P.sub)}</div>`:""}<p>Closest stop: <b>${esc(n0.name)}</b>, ${n0.w.est?"about ":""}<span data-wk="${n0.addr}" data-f="card">${walkTxt(n0.w,"card")}</span>.</p></div>`;
   const walkWins=direct&&(direct.min<=20||(shown[0]&&direct.min<=shown[0].arrive-(isToday?now:shown[0].t.dep)));
   if(walkWins)h+=`<div class="opt${shown.length?"":" best"}"><div class="ot">Walk instead</div>It's ${direct.est?"about ":""}<span data-wo="1" data-f="card">${walkTxt(direct,"card")}</span> from ${esc(origin.name)}.</div>`;
-  if(!sv.ids.length)h+=`<div class="empty">No CatTracks buses run on this day.</div>`;
-  else if(n0.w.m>4000)h+=`<div class="empty">This place is ${walkTxt(n0.w,"card")} from the nearest CatTracks stop, so CatTracks may not be the best way there.</div>`;
+  if(!sv.ids.length)h+=`<div class="empty">No buses run on this day.</div>`;
+  else if(n0.w.m>4000)h+=`<div class="empty">This place is ${walkTxt(n0.w,"card")} from the nearest bus stop, so the bus may not be the best way there.</div>`;
   else if(!shown.length){
     const sameStop=oc.some(o=>dests.some(c=>c.code===o.code));
-    h+=`<div class="empty">${sameStop?`${esc(oc[0].name)} is already the closest stop, so you can walk from there.`:`No single CatTracks bus goes from ${esc(me?"the stops near you":S[st.pfrom])} to the stops near this place ${isToday?"for the rest of today":"on this day"}. Google Maps may show other options, like Merced's city buses.`}</div>`;
+    h+=`<div class="empty">${sameStop?`${esc(oc[0].name)} is already the closest stop, so you can walk from there.`:`No single bus goes from ${esc(me?"the stops near you":S[st.pfrom])} to the stops near this place ${isToday?"for the rest of today":"on this day"}. Google Maps may show trips with a change of bus.`}</div>`;
   }else{
     if(!isToday)h+=`<p class="hint" style="margin:0 0 8px">Showing the first buses on ${esc(nice(day))}. Pick today to see the next ones from now.</p>`;
     h+=shown.map((x,i)=>{const {o,c,t}=x,wait=t.dep-now;
@@ -908,6 +980,51 @@ async function plan(){
 }
 $("pres").addEventListener("click",e=>{const b=e.target.closest("[data-ab]");if(!b)return;const [f,t]=b.dataset.ab.split("|");st.from=f;st.to=t;st.allTrips=false;st.tab="p-ab";save();render();syncLive();window.scrollTo({top:0,behavior:"smooth"})});
 
+
+// ---------- Merced city buses (The Bus) ----------
+function addCity(d){
+  const rts={};for(const r of d.routes||[])if(/^(UC|M\d)$/.test(r.short))rts[r.id]=r;
+  const groups={};
+  for(const [rid,sid,dir,head,blk,seq] of d.trips||[]){if(!rts[rid]||!seq.length)continue;
+    const t=[];for(const [c,m] of seq){if(t.length&&t[t.length-1].s===c){t[t.length-1].t=m;continue}t.push({s:c,t:m,req:false})}
+    if(t.length<2)continue;(groups[rid+"|"+sid]||=[]).push({dir:String(dir),blk:blk||"",t})}
+  const used=new Set();
+  for(const key in groups){
+    const [rid,sid]=key.split("|"),rt=rts[rid],sv=(d.services||{})[sid];if(!sv)continue;
+    const trips=groups[key].sort((a,b)=>a.t[0].t-b.t[0].t);
+    // Chain trips that the same bus runs back to back (same block, same stop, short layover)
+    const byBlk={},blocks=[];
+    for(const tr of trips){const k=tr.blk||Math.random();const cur=byBlk[k];const last=cur&&cur[cur.length-1],f=tr.t[0];
+      const ents=tr.t.map(e=>({...e}));
+      if(last&&last.s===f.s&&f.t>=last.t&&f.t-last.t<=20){if(f.t===last.t)cur.push(...ents.slice(1));else{last.end=true;cur.push(...ents)}}
+      else{byBlk[k]=ents.slice();blocks.push(byBlk[k])}}
+    for(const b of blocks)for(const e of b)used.add(e.s);
+    const id="TB_"+rid+"_"+sid,short=rt.short==="UC"?"Route UC":rt.short;
+    R[id]={name:short+" (city bus)",color:rt.color||"#2e7d32",days:DAYS[sv.days]||"Some days",url:"https://taps.ucmerced.edu/transportation/cattracks-and-route-uc/routes",city:true,uc:rt.short==="UC",rid,sid,rows:[],cols:[],blocks};
+    CITY.ids.push(id);CITY.svc[sid]=sv;
+    // Timetable tables for the Routes tab, one per direction
+    const o=(CITY.rt[rid]||={id:rid,title:short,long:String(rt.long||"").replace(/^\S+\s*-\s*/,""),color:rt.color||"#2e7d32",tables:[],n:rt.short==="UC"?0:+rt.short.slice(1)});
+    const dirs={};for(const tr of trips)(dirs[tr.dir]||=[]).push(tr);
+    for(const dir of Object.keys(dirs).sort()){
+      const list=dirs[dir],cnt={};for(const tr of list){const k=tr.t.map(e=>e.s).join(",");cnt[k]=(cnt[k]||0)+1}
+      const rows=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||b.length-a.length)[0].split(",");
+      const cols=list.map(tr=>{let ri=0;const out=[];for(const e of tr.t){let j=ri;while(j<rows.length&&rows[j]!==e.s)j++;if(j<rows.length){out.push({s:e.s,t:e.t,row:j});ri=j+1}}return out});
+      o.tables.push({label:DAYS[sv.days]||"Some days",sid,rows,cols});
+    }
+  }
+  CITY.list=Object.values(CITY.rt).sort((a,b)=>a.n-b.n);for(const r of CITY.list)r.tables.sort((a,b)=>a.sid.localeCompare(b.sid));
+  for(const c of used){const x=(d.stops||{})[c];if(x&&!S[c]){S[c]=x[0];CITY.stops[c]={lat:x[1],lng:x[2]}}}
+  CITY.ok=CITY.ids.length>0;stopGeo=null;
+}
+async function loadCity(){
+  try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),5000);
+    const r=await fetch("data/thebus.json",{signal:ctl.signal});clearTimeout(to);if(!r.ok)return;addCity(await r.json())}catch(e){}
+  const h=stopOpts();for(const k of ["stop","from","to"])$(k).innerHTML=h;
+  $("pfrom").innerHTML=`<option value="ME">My current location</option>`+h;
+  for(const k of ["stop","from","to"])if(!S[st[k]])st[k]=k==="to"?"AMT":"UTC";
+  if(st.pfrom!=="ME"&&!S[st.pfrom])st.pfrom="UTC";$("pfrom").value=st.pfrom;
+}
+
 for(const b of document.querySelectorAll("nav button"))b.addEventListener("click",()=>{st.tab=b.dataset.p;save();render();syncLive();if(st.tab==="p-place")plan()});
 $("stop").addEventListener("change",e=>{st.stop=e.target.value;st.allDeps=false;save();render()});
 $("from").addEventListener("change",e=>{st.from=e.target.value;st.allTrips=false;save();render()});
@@ -918,7 +1035,9 @@ $("day").addEventListener("change",e=>{st.day=e.target.value||null;render();if(s
 $("todayBtn").addEventListener("click",()=>{st.day=null;render();if(st.tab==="p-place")plan()});
 $("moreDeps").addEventListener("click",()=>{st.allDeps=true;render()});
 $("moreTrips").addEventListener("click",()=>{st.allTrips=true;render()});
-render();syncLive();if(st.tab==="p-place")plan();
+const ready=[st.stop,st.from,st.to,st.pfrom==="ME"?"UTC":st.pfrom].every(c=>S[c]);
+if(ready){render();syncLive();if(st.tab==="p-place")plan()}
+loadCity().then(()=>{render();if(!ready)syncLive();if(st.tab==="p-place")plan()});
 setInterval(render,30000);
 }
 </script>

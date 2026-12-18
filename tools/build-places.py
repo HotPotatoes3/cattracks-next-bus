@@ -19,7 +19,7 @@ def main():
     rows = c.sql(f"""
       select names.primary as name, basic_category as cat, confidence,
              round(st_y(geometry), 6) as lat, round(st_x(geometry), 6) as lng,
-             addresses[1].freeform as addr
+             addresses[1].freeform as addr, addresses[1].locality as town
       from read_parquet('s3://overturemaps-us-west-2/release/{rel}/theme=places/type=place/*', hive_partitioning=1)
       where bbox.xmin between {x0} and {x1} and bbox.ymin between {y0} and {y1}
         and names.primary is not null and confidence >= 0.6
@@ -27,7 +27,7 @@ def main():
       order by confidence desc
     """).fetchall()
     seen, places = set(), []
-    for name, cat, conf, lat, lng, addr in rows:
+    for name, cat, conf, lat, lng, addr, town in rows:
         nm = re.sub(r"[^a-z0-9]+", " ", name.lower()).strip()
         keys = [(nm, round(lat, 3), round(lng, 3))]
         # The same business is sometimes listed twice at one address with the street spelled
@@ -39,7 +39,11 @@ def main():
         if any(k in seen for k in keys):
             continue
         seen.update(keys)
-        places.append([name.strip(), lat, lng, (cat or "").replace("_", " "), (addr or "").strip(), round(conf, 2)])
+        addr = (addr or "").strip()
+        # Name the town when it isn't Merced, so "801 Bellevue Road" in Atwater isn't mistaken for Merced's Bellevue Rd.
+        if addr and town and town.strip().lower() != "merced":
+            addr += ", " + town.strip().title()
+        places.append([name.strip(), lat, lng, (cat or "").replace("_", " "), addr, round(conf, 2)])
     if len(places) < 500:
         sys.exit(f"Only {len(places)} places found, keeping the old file")
     data = {

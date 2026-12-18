@@ -3,6 +3,7 @@
 A phone-friendly UC Merced CatTracks bus page: next departures from any stop, trips between two stops, a live bus map with arrival estimates, and the full route timetables.
 
 - Timetables: copied from UC Merced TAPS route pages (Fall 2026) and the Fall Finals and Winter Break 2026-2027 service calendar.
+- Merced city buses: Route UC and the M1 to M7 routes come from Merced County Transit's (The Bus) public GTFS schedule feed (thebuslive.com/gtfs), rebuilt weekly. Route UC also follows the TAPS break calendar. They aren't CatTracks and aren't on the live map.
 - Live data: the CatTracks live tracker's public map feed (cattracks.transloc.com). It isn't an official API and could change without notice.
 - Place search: Overture Maps Foundation places data, then Photon and Nominatim (OpenStreetMap).
 - Map tiles: OpenStreetMap contributors.
@@ -40,6 +41,9 @@ Served from GitHub Pages at fixed URLs, with no key needed:
 
 - `https://hotpotatoes3.github.io/cattracks-next-bus/data/places.json`: named restaurants, shops and other places around Merced used by the Places search, from the [Overture Maps Foundation](https://overturemaps.org/) places data. Each place is `[name, lat, lng, category, address, confidence]`.
 
-In the GeoJSON files, coordinates are longitude, latitude (WGS84). The files are rebuilt by `tools/build-data.mjs` when `index.html` changes and once a week.
+- `https://hotpotatoes3.github.io/cattracks-next-bus/data/thebus.json`: Merced County Transit (The Bus) timetables from its public GTFS feed, timed stops only. Has `routes`, `services` (days of the week and date ranges), `stops` (code to `[name, lat, lng]`; 3-letter codes are shared with CatTracks) and `trips`, each `[route_id, service_id, direction_id, headsign, block_id, [[stop code, minutes after midnight], ...]]`. The page shows Route UC and M1 to M7; the file has every route in the feed.
+- `https://hotpotatoes3.github.io/cattracks-next-bus/data/thebus-stops.geojson` and `thebus-routes.geojson`: The Bus stop Points and simplified route lines.
+
+In the GeoJSON files, coordinates are longitude, latitude (WGS84). The files are rebuilt by `tools/build-data.mjs`, `tools/build-thebus.py` and `tools/build-places.py` when those or `index.html` change, and once a week.
 
 Live bus positions come from the CatTracks live tracker's map feed (cattracks.transloc.com), which is unofficial and may change or stop without notice. Stop locations and route lines in the GeoJSON come from that same feed.
