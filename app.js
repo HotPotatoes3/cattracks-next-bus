@@ -182,23 +182,34 @@ function catSvc(d){
 }
 // Merced city buses (The Bus): Route UC and the M routes, loaded from data/thebus.json
 const CITY={ok:false,ids:[],svc:{},rt:{},stops:{}};
+// Published holiday exceptions override the GTFS weekday pattern for the actual local date.
+// December 2026: https://www.mercedthebus.com/287/Free-Fares
+// January 1, 2027: https://mercedthebus.com/ImageRepository/Document?documentID=1836
+const CITY_HOLIDAYS={
+  "2026-12-24":"sunday",
+  "2026-12-25":"closed",
+  "2026-12-31":"sunday",
+  "2027-01-01":"closed"
+};
 function cityRun(d){
-  if(!CITY.ok)return [];
-  const k=d.replace(/-/g,""),w=(dow(d)+6)%7;
+  if(!CITY.ok||CITY_HOLIDAYS[d]==="closed")return [];
+  const k=d.replace(/-/g,""),w=CITY_HOLIDAYS[d]==="sunday"?6:(dow(d)+6)%7;
   const on=sid=>{const v=CITY.svc[sid];if(!v||v.remove.includes(k))return false;return v.add.includes(k)||(k>=v.start&&k<=v.end&&v.days[w]==="1")};
   // TAPS: no Route UC on Finals Saturday or from Dec 24 to Jan 1
   const ucOff=d==="2026-12-12"||inRange(d,"2026-12-24","2027-01-01");
   return CITY.ids.filter(id=>on(R[id].sid)&&!(R[id].uc&&ucOff));
 }
 function service(d){
-  const c=catSvc(d),city=cityRun(d);
-  if(!CITY.ok)return c;
+  const c=catSvc(d),city=cityRun(d),holiday=CITY_HOLIDAYS[d];
+  if(!CITY.ok&&!holiday)return c;
   const uc=city.some(id=>R[id].uc),m=city.some(id=>!R[id].uc),names=[uc&&"Route UC",m&&"the M routes"].filter(Boolean).join(" and ");
   let msg=c.msg;
-  if(city.length)msg+=c.ids.length?` City buses run too: ${names}.`:` Merced city buses still run: ${names}.`;
+  if(holiday==="closed")msg+=" No Merced city bus service today (holiday).";
+  else if(holiday==="sunday")msg+=" Merced city buses follow the Sunday holiday timetable today.";
+  else if(city.length)msg+=c.ids.length?` City buses run too: ${names}.`:` Merced city buses still run: ${names}.`;
   if(inRange(d,"2026-12-24","2027-01-01"))msg+=" Route UC is off from Dec 24 to Jan 1.";
   let warn=c.warn;
-  if(city.length&&(d==="2026-12-25"||d==="2027-01-01")){const h="The Bus's schedule feed lists normal city service today but doesn't mark holidays, so check with The Bus before you go.";warn=warn?warn+" "+h:h}
+  if(holiday==="sunday"&&!CITY.ok){const h="The city timetable could not be loaded; check The Bus before you go.";warn=warn?warn+" "+h:h}
   return{ids:[...c.ids,...city],msg,warn};
 }
 
